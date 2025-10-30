@@ -1,0 +1,42 @@
+MIT License
+
+Copyright (c) 2025 Florin Brunner, Erik Li, Kevin Song
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+## Academic Use and Citations
+
+If you use this software in academic research, please cite:
+
+Brunner, F., Li, E., & Song, K. (2025). Stock Correlation Network Visualizer:
+Interactive Visualization of Stock Correlation Networks. Georgia Institute of
+Technology, CSE 6242 Course Project.
+
+## Data Attributions
+
+This project uses the New York Stock Exchange dataset from Kaggle:
+
+Gawlik, D. (2016). New York Stock Exchange: S&P 500 companies historical 
+prices with fundamental data [Dataset]. Kaggle. 
+https://www.kaggle.com/datasets/dgawlik/nyse
+
+Please respect the original dataset's terms of use.
+

@@ -1,0 +1,125 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# Conda
+.conda/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+*.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Testing
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.hypothesis/
+
+# Type checking
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+
+# Documentation
+docs/_build/
+docs/_static/
+docs/_templates/
+
+# Data files (DO NOT commit large data files)
+data/raw/*.csv
+data/raw/*.xlsx
+data/raw/*.json
+data/processed/*.parquet
+data/processed/*.csv
+data/processed/*.h5
+data/cache/*.pkl
+data/cache/*.h5
+data/cache/*.parquet
+
+# Logs
+*.log
+logs/
+
+# Configuration (may contain sensitive info)
+.env
+*.env
+config/secrets.yaml
+config/local.yaml
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Thumbnails
+._*
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~
+
+# Compiled LaTeX
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.pdf
+docs/*.synctex.gz
+docs/*.fdb_latexmk
+docs/*.fls
+docs/*.toc
+docs/*.bbl
+docs/*.blg
+
+# Dash cache
+.dash_cache/
+
+# Large files and archives
+*.zip
+*.tar.gz
+*.7z
+
+# Kaggle credentials (NEVER commit)
+kaggle.json
+.kaggle/
+
+# Keep directory structure with .gitkeep
+!.gitkeep
+
