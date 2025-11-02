@@ -200,7 +200,7 @@ This project is part of CSE 6242 (Data and Visual Analytics) at Georgia Tech. Ou
 
 ## 🤝 Contributing
 
-This is an academic project with a fixed team for Fall 2024. After course completion, we may open it for external contributions.
+This is an academic project with a fixed team for Fall 2025. After course completion, we may open it for external contributions.
 
 ### Team Members
 - **Florin Brunner**: Data pipeline, correlation engine
@@ -241,15 +241,15 @@ This project is developed for academic purposes. See `LICENSE` for details.
 ## 🙏 Acknowledgments
 
 - **CSE 6242 Teaching Team** for project guidance
-- **QuantConnect/Kaggle** for providing the NYSE dataset
+- **Dominik Gawlik and Kaggle** for providing the NYSE dataset
 - **Dash/Plotly** and **Cytoscape.js** teams for excellent visualization frameworks
 
 ## 📧 Contact
 
 For questions or issues, please contact the team:
-- Florin Brunner: fbrunner@gatech.edu
-- Erik Li: eli@gatech.edu  
-- Kevin Song: ksong@gatech.edu
+- Florin Brunner: florin.brunner@gatech.edu
+- Erik Li: erik.li@gatech.edu  
+- Kevin Song: ksong85@gatech.edu
 
 ---
 
