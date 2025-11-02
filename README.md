@@ -38,6 +38,7 @@ This project implements an interactive graph visualization system that reveals h
 ## 🗂️ Project Structure
 
 ```
+# TODO: Update when new files are created
 Stock-Correlation-Network-Visualizer/
 ├── data/                          # Data storage
 │   ├── raw/                       # Original NYSE/S&P 500 datasets
@@ -72,7 +73,7 @@ Stock-Correlation-Network-Visualizer/
 │   ├── test_network.py
 │   ├── test_community.py
 │   └── test_visualization.py
-├── notebooks/                     # Jupyter notebooks for exploration
+├── notebooks/                     # Jupyter notebooks for exploration and prototyping
 │   ├── 01_data_exploration.ipynb
 │   ├── 02_correlation_analysis.ipynb
 │   ├── 03_network_analysis.ipynb
