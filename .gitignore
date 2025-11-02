@@ -71,6 +71,7 @@ data/processed/*.h5
 data/cache/*.pkl
 data/cache/*.h5
 data/cache/*.parquet
+data/cache_test/
 
 # Logs
 *.log
