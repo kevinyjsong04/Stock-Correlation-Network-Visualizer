@@ -330,3 +330,112 @@ def calculate_split_adjusted_market_cap(
     
     return fundamentals
 
+
+def calculate_daily_market_cap(
+    fundamentals_with_shares: pd.DataFrame,
+    prices_raw: pd.DataFrame,
+    ticker_column: str = 'Ticker Symbol',
+    date_column: str = 'Period Ending',
+    shares_column: str = 'Shares_Outstanding_Adjusted'
+) -> pd.DataFrame:
+    """
+    Calculate daily market cap by forward-filling shares outstanding between reporting dates.
+    
+    This gives a continuous daily market cap estimate by:
+    1. For each stock, forward-fill shares outstanding from last known reporting date
+    2. Multiply by daily closing price
+    3. Aggregate across all stocks for total market cap time series
+    
+    Args:
+        fundamentals_with_shares: DataFrame with shares outstanding (from backfill_shares_outstanding)
+        prices_raw: DataFrame with daily non-adjusted prices
+        ticker_column: Name of ticker column in fundamentals
+        date_column: Name of date column in fundamentals
+        shares_column: Name of shares outstanding column
+    
+    Returns:
+        DataFrame with columns: ['date', 'ticker', 'shares_outstanding', 'close', 'market_cap_millions']
+        One row per ticker per trading day
+    """
+    # Get relevant columns from fundamentals
+    fundamentals_clean = fundamentals_with_shares[
+        [ticker_column, date_column, shares_column]
+    ].copy()
+    
+    fundamentals_clean = fundamentals_clean[
+        fundamentals_clean[shares_column].notna() & 
+        (fundamentals_clean[shares_column] > 0)
+    ]
+    
+    # Prepare prices
+    prices_clean = prices_raw[['date', 'symbol', 'close']].copy()
+    prices_clean['date'] = pd.to_datetime(prices_clean['date'], format='ISO8601').dt.normalize()
+    prices_clean = prices_clean.sort_values(['symbol', 'date'])
+    
+    # For each ticker, create a daily time series
+    daily_market_caps = []
+    
+    for ticker in fundamentals_clean[ticker_column].unique():
+        ticker_fundamentals = fundamentals_clean[
+            fundamentals_clean[ticker_column] == ticker
+        ].sort_values(date_column)
+        
+        ticker_prices = prices_clean[prices_clean['symbol'] == ticker].copy()
+        
+        if len(ticker_prices) == 0:
+            continue
+        
+        # Create a complete date range for this ticker
+        date_range = pd.date_range(
+            start=ticker_prices['date'].min(),
+            end=ticker_prices['date'].max(),
+            freq='D'
+        )
+        
+        # Create DataFrame with all dates
+        ticker_daily = pd.DataFrame({'date': date_range})
+        
+        # Merge with prices (this will have NaN for weekends/holidays)
+        ticker_daily = ticker_daily.merge(
+            ticker_prices[['date', 'close']],
+            on='date',
+            how='left'
+        )
+        
+        # Forward-fill prices for weekends/holidays
+        ticker_daily['close'] = ticker_daily['close'].ffill()
+        
+        # Add shares outstanding from fundamentals and forward-fill
+        # First, create a shares timeline from fundamentals
+        shares_timeline = ticker_fundamentals[[date_column, shares_column]].copy()
+        shares_timeline.columns = ['date', 'shares']
+        shares_timeline['date'] = pd.to_datetime(shares_timeline['date']).dt.normalize()
+        
+        # Merge and forward-fill (and backward-fill for dates before first reporting)
+        ticker_daily = ticker_daily.merge(shares_timeline, on='date', how='left')
+        ticker_daily['shares'] = ticker_daily['shares'].ffill().bfill()  # Forward then backward fill
+        
+        # Calculate daily market cap
+        ticker_daily['market_cap_millions'] = (
+            ticker_daily['shares'] * ticker_daily['close'] / 1e6
+        )
+        ticker_daily['ticker'] = ticker
+        
+        # Keep only rows with valid data
+        ticker_daily = ticker_daily[
+            ticker_daily['shares'].notna() & 
+            ticker_daily['close'].notna()
+        ]
+        
+        daily_market_caps.append(ticker_daily)
+    
+    # Combine all tickers
+    if len(daily_market_caps) == 0:
+        return pd.DataFrame()
+    
+    result = pd.concat(daily_market_caps, ignore_index=True)
+    result = result[['date', 'ticker', 'shares', 'close', 'market_cap_millions']]
+    result.columns = ['date', 'ticker', 'shares_outstanding', 'close', 'market_cap_millions']
+    
+    return result
+
