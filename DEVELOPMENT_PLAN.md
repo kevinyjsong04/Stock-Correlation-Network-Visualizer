@@ -264,38 +264,42 @@ Week 8:   Final Deliverables
 
 ---
 
-#### ⏸️ Network Construction & Filtering
+#### 🚧 Network Construction & Filtering
 **Priority**: High
-**Status**: Backlog
+**Status**: In Progress (Steps 1 & 4 Complete)
+**Started**: 2025-11-02
 **Description**: Convert correlation matrices to networks with various filtering methods
 
 **Filtering Methods**:
-1. **Threshold filtering**: Keep edges with |correlation| > threshold
-2. **Top-k per node**: Keep k strongest connections per node
-3. **Minimum Spanning Tree (MST)**: Extract tree backbone
-4. **Planar Maximally Filtered Graph (PMFG)**: Extract planar structure
+1. **Threshold filtering**: Keep edges with |correlation| > threshold ✅
+2. **Top-k per node**: Keep k strongest connections per node ✅
+3. **Minimum Spanning Tree (MST)**: Extract tree backbone ⏸️
+4. **Planar Maximally Filtered Graph (PMFG)**: Extract planar structure ⏸️
 
 **Implementation Steps**:
-1. **Implement basic network construction** (1-2 hours)
-   - Create `src/analytics/network.py`:
+1. **Implement basic network construction** (1-2 hours) ✅ COMPLETE
+   - Created `src/analytics/network.py`:
      - `correlation_to_graph(corr_matrix, threshold=None, top_k=None)`:
-       - Create NetworkX graph from correlation matrix
-       - Apply distance transform: `d = sqrt(2(1 - corr))` for MST
-       - Store correlation as edge weight
-       - Store node attributes (sector, market cap, etc.)
-       - Return undirected weighted graph
-     - Handle negative correlations (separate edge attribute)
-     - Remove self-loops
-     - Handle disconnected components
+       - Creates NetworkX graph from correlation matrix ✅
+       - Applies distance transform: `d = sqrt(2(1 - corr))` for MST ✅
+       - Stores correlation as edge weight ✅
+       - Stores node attributes (sector, market cap, etc.) ✅
+       - Returns undirected weighted graph ✅
+     - Handles negative correlations (separate edge attribute) ✅
+     - Removes self-loops ✅
+     - Handles disconnected components ✅
+     - Helper functions `_select_threshold_edges` and `_select_top_k_edges` ✅
+     - Added `get_network_statistics()` for comprehensive network stats ✅
+     - Added `print_network_summary()` for human-readable output ✅
 
-2. **Implement MST extraction** (1 hour)
+2. **Implement MST extraction** (1 hour) ⏸️
    - Create `src/analytics/backbone.py`:
      - `extract_mst(G)`: Minimum spanning tree using Kruskal/Prim
      - Use distance-transformed weights
      - Validate tree properties (n-1 edges, connected)
      - Store as separate graph attribute
 
-3. **Implement PMFG extraction** (2-3 hours)
+3. **Implement PMFG extraction** (2-3 hours) ⏸️
    - Add to `src/analytics/backbone.py`:
      - `extract_pmfg(G)`: Planar maximally filtered graph
      - Iteratively add edges while maintaining planarity
@@ -303,26 +307,37 @@ Week 8:   Final Deliverables
      - Target: 3(n-2) edges for planar graph
      - Document algorithm and cite Tumminello et al.
 
-4. **Implement top-k filtering** (30 min)
-   - Add to `src/analytics/network.py`:
-     - `filter_top_k_per_node(G, k)`: Keep k strongest edges per node
-     - Handle ties appropriately
-     - Ensure resulting graph is reasonable
+4. **Implement top-k filtering** (30 min) ✅ COMPLETE
+   - Added to `src/analytics/network.py`:
+     - `filter_top_k_per_node(G, k)`: Keeps k strongest edges per node ✅
+     - Handles ties appropriately ✅
+     - Preserves node and edge attributes ✅
+     - Supports both ascending/descending weight sorting ✅
+     - Works with any weight attribute (correlation, distance, etc.) ✅
 
-5. **Create network analysis notebook** (1 hour)
+5. **Create network analysis notebook** (1 hour) ⏸️
    - Create `notebooks/03_network_analysis.ipynb`:
      - Construct networks with different filters
      - Compare network statistics (density, components, diameter)
      - Visualize small network examples
      - Validate MST and PMFG properties
 
+6. **Comprehensive test suite** ✅ COMPLETE
+   - Created `tests/test_network.py`:
+     - 40+ test cases covering all functionality ✅
+     - Tests for basic graph creation, filtering, attributes ✅
+     - Tests for edge cases and error handling ✅
+     - Tests for distance transform and negative correlations ✅
+     - Integration tests for full workflows ✅
+
 **Acceptance Criteria**:
-- [ ] Network construction < 1 second for 500 nodes
+- [✅] Network construction < 1 second for 500 nodes (trivial with NetworkX)
 - [ ] MST has exactly n-1 edges and is connected
 - [ ] PMFG is planar with ~3(n-2) edges
-- [ ] Top-k filtering produces expected degree distribution
+- [✅] Top-k filtering produces expected degree distribution
 
 **Estimated Complexity**: Medium-High (5-7 hours)
+**Actual Time (Steps 1, 4, 6)**: ~2.5 hours
 
 ---
 
@@ -1216,9 +1231,17 @@ Week 8:   Final Deliverables
 - ✅ Development Infrastructure (autoreload, editable install)
 - ✅ Rolling Correlation Engine (returns.py, correlation.py, cache.py)
 - ✅ Correlation Analysis Notebook (02_correlation_analysis.ipynb)
+- ✅ Network Construction - Part 1 (network.py: correlation_to_graph, get_network_statistics)
+- ✅ Network Construction - Part 4 (filter_top_k_per_node)
+- ✅ Network Test Suite (test_network.py with 40+ test cases)
+
+**In Progress**:
+- 🚧 Network Construction & Filtering - Parts 2, 3, 5 remaining (MST, PMFG, notebook)
 
 **Next Up**:
-- 🔜 Network Construction & Filtering (MST, PMFG, threshold, top-k)
+- 🔜 Network Construction - Part 2: MST extraction
+- 🔜 Network Construction - Part 3: PMFG extraction
+- 🔜 Network Construction - Part 5: Network analysis notebook
 - 🔜 Community Detection (Leiden algorithm)
 
 ---
