@@ -1,5 +1,7 @@
 # Development Plan & Feature Backlog
 
+**Last Updated**: 2025-11-02
+
 ## Planning Methodology
 
 ### Iterative Development Approach
@@ -85,66 +87,108 @@ Week 8:   Final Deliverables
 #### ✅ Data Acquisition & Cleaning
 **Priority**: High
 **Status**: Complete
-**Description**: Acquire NYSE/S&P 500 data from Kaggle and perform initial cleaning
+**Description**: Acquire NYSE/S&P 500 data from Kaggle and perform initial cleaning + comprehensive exploration
 
 **Data Requirements**:
-- Historical daily prices (OHLC)
+- Historical daily prices (OHLC) - both raw and split-adjusted
 - Volume data
-- Company fundamentals (market cap, sector, industry)
+- Company fundamentals (market cap, sector, industry, shares outstanding)
 - Coverage: ~500 stocks, ~1764 trading days (2010-2016)
-- Optional: FactSet data for recent periods
 
 **Implementation Steps**:
 1. **Download Kaggle dataset** (30 min) ✅
-   - Set up Kaggle API credentials
+   - Set up Kaggle API credentials in `~/.kaggle/`
    - Create download script: `scripts/download_data.sh`
    - Download NYSE dataset to `data/raw/`
    - Verify file integrity
 
-2. **Explore raw data structure** (45 min) ✅
+2. **Explore raw data structure** (45 min → **8 hours including enhancements**) ✅
    - Create notebook: `notebooks/01_data_exploration.ipynb`
-   - Inspect CSV structure and columns
-   - Check for missing data patterns
-   - Identify data quality issues
-   - Document findings
+   - **Basic exploration**:
+     - Inspect CSV structure and columns
+     - Check for missing data patterns
+     - Identify data quality issues
+   - **Enhanced exploration** (added beyond original plan):
+     - Comprehensive analysis of `securities.csv` (sectors, sub-industries)
+     - Detailed fundamentals analysis (`fundamentals.csv`)
+     - Price volatility and distribution analysis
+     - Market cap calculation and validation
+     - Top stocks identification by sector and sub-industry
+     - Yearly correlation matrices with interactive Plotly heatmaps
+     - Within-sector and within-sub-industry correlation analysis
+     - Data quality investigation (negative values, outliers)
+   
+3. **Implement split adjustment system** (**NEW - added beyond original plan**) ✅
+   - Create `src/data/split_adjustment.py`:
+     - `detect_splits()`: Detect stock splits by comparing raw vs adjusted prices
+     - `round_to_common_split()`: Round to standard split ratios (2:1, 3:1, 7:1, etc.)
+     - `backfill_shares_outstanding()`: Adjust historical shares for splits + forward-fill missing shares
+     - `get_nearest_trading_day_price()`: Find prices for fiscal year-ends that fall on weekends/holidays
+     - `calculate_split_adjusted_market_cap()`: Compute market cap with split-adjusted shares
+     - `calculate_daily_market_cap()`: Generate daily market cap estimates by forward-filling shares
+   - **Key innovations**:
+     - 15% threshold to filter noise from dividends
+     - Forward AND backward fill for shares outstanding
+     - Nearest trading day matching (±10 days)
+     - Daily time series generation (1M+ data points)
 
-3. **Implement data preprocessing** (2-3 hours) ✅
+4. **Implement data preprocessing** (2-3 hours) ✅
    - Create `src/data/preprocess.py`:
      - Load raw CSV files
      - Handle missing values (forward-fill, drop, or interpolate)
      - Align time series across tickers
      - Extract required columns
      - Standardize ticker symbols
+     - Filter tickers with insufficient data (< 252 days)
      - Save to `data/processed/`
+   
+5. **Create data validation** (1 hour) ✅
    - Create `src/data/validation.py`:
      - Check for required columns
      - Validate date ranges
      - Check for sufficient non-null data per ticker
      - Flag suspicious price jumps
-     - Generate data quality report
+     - Generate data quality report (JSON with type conversion for NumPy types)
 
-4. **Create data access utilities** (1 hour) ✅
+6. **Create data access utilities** (1 hour) ✅
    - Create `src/utils/data_loader.py`:
      - Function to load price data by ticker list
      - Function to load fundamentals
-     - Function to filter by date range
-     - Caching mechanism for repeated loads
+     - Function to filter by date range and sector
+     - Summary statistics
+
+7. **Setup development infrastructure** (**NEW**) ✅
+   - Create `setup.py` for development mode installation (`pip install -e .`)
+   - Add `%autoreload 2` to notebooks for automatic module reloading
+   - Update README with installation instructions
 
 **Acceptance Criteria**:
-- [✅] Clean price data available in `data/processed/prices.parquet`
-- [✅] Fundamentals data in `data/processed/fundamentals.csv`
+- [✅] Clean price data available in `data/processed/prices_clean.parquet`
+- [✅] Fundamentals data in `data/processed/fundamentals_clean.csv`
 - [✅] Data quality report generated
 - [✅] No more than 5% missing data per ticker (mean: 3.22%)
 - [✅] All dates aligned across tickers
+- [✅] Split-adjusted market caps calculated (169/178 companies in FY2016)
+- [✅] Daily market cap time series generated (2,553 trading days, 431 companies)
 
-**Completed**: 2025-10-30
+**Completed**: 2025-10-30 → 2025-11-02 (including enhancements)
 
 **Results**:
 - **499 valid tickers** (filtered from 501, removed 2 with <252 trading days)
 - **1762 trading days** (2010-01-04 to 2016-12-30)
-- **11 GICS sectors** with full coverage
+- **11 GICS sectors**, **124 GICS sub-industries** with full coverage
 - **Mean missing data**: 3.22% (excellent quality)
+- **104 stock splits detected** (2010-2016) with proper rounding
+- **FY2016 market cap**: $7.45 trillion (169 companies with valid data, 95% coverage)
+- **Daily market cap**: $8.41T (2010) → $16.82T (2016), peak $17.07T (Dec 2016)
+- **1,066,330 daily data points** (431 companies × 2,553 trading days)
 - **All validation checks passed** ✅
+
+**Key Data Quality Findings**:
+- 2012 had 250 trading days (vs 252 normal) due to Hurricane Sandy closure
+- 219 fundamental records missing shares outstanding (handled via forward-fill)
+- Split adjustment eliminated most market cap spikes (10 remaining = real events)
+- Fiscal year mapping: Period ending in Q1 of year Y → fiscal year Y-1
 
 ---
 
@@ -921,3 +965,244 @@ Week 8:   Final Deliverables
 
 *Last Updated: 2025-10-30*
 
+
+---
+
+## Design Choices & Rationale
+
+### Data Processing
+
+#### Split Adjustment Strategy
+**Choice**: Detect splits by comparing raw vs split-adjusted prices, round to common ratios, then backfill shares
+**Rationale**:
+- Many fundamentals records have missing shares outstanding (219 out of 1777)
+- Stock splits occur between annual reporting dates, causing market cap spikes
+- Using most recent valid shares and working backwards ensures historical consistency
+- Forward AND backward fill maximizes data coverage (filled 157 missing records)
+**Alternatives considered**:
+- Use only reported shares (loses 62% of FY2016 companies)
+- Use adjusted prices with adjusted shares (inconsistent - one must be actual)
+**Trade-offs**:
+- Accuracy vs coverage: Approximating shares between reporting dates is less accurate but provides 95% coverage
+- Only 10 remaining anomalous YoY changes (all real market events: mergers, bankruptcies)
+
+#### Fiscal Year Mapping
+**Choice**: Period ending in Q1 of year Y maps to fiscal year Y-1
+**Rationale**:
+- Convention: fiscal year ends on the period ending date
+- Example: Period ending 2017-01-01 belongs to FY 2016
+- Enables consistent year-over-year comparison
+**Alternatives considered**:
+- Use calendar year of period ending (would misalign fiscal periods)
+
+#### Nearest Trading Day Matching
+**Choice**: Look ±10 days for price when exact date is unavailable
+**Rationale**:
+- Fiscal year-ends often fall on weekends/holidays (markets closed)
+- Looking forward first finds the next trading day after fiscal year-end
+- Backward fill as fallback ensures data completeness
+- Without this: only 68 companies had valid market cap in FY2016
+- With this: 169 companies (95% coverage)
+**Trade-offs**:
+- Small temporal mismatch (typically 1-3 days) vs 62% data loss
+
+#### Daily Market Cap Estimation
+**Choice**: Forward-fill shares outstanding between reporting dates, multiply by daily prices
+**Rationale**:
+- Provides continuous daily time series instead of lumpy quarterly points
+- Enables smooth visualization of market cap evolution
+- Shares change slowly (only at splits/reporting), so forward-fill is reasonable
+- Results in 1M+ data points (431 companies × 2,553 days)
+**Alternatives considered**:
+- Use only quarterly snapshots (loses temporal resolution)
+- Interpolate shares linearly (less justifiable - shares don't change linearly)
+**Trade-offs**:
+- Approximation vs temporal resolution: assumes shares constant between reports
+
+### Development Workflow
+
+#### Package Installation Strategy
+**Choice**: Development mode installation (`pip install -e .`)
+**Rationale**:
+- Makes `src/` package discoverable without path hacks
+- Code changes immediately reflected (no reinstall needed)
+- Works seamlessly with Jupyter notebooks
+- Professional Python development practice
+**Alternatives considered**:
+- Manual `sys.path.append()` (fragile, non-portable)
+- `importlib.reload()` (requires manual execution each time)
+
+#### Notebook Auto-reload
+**Choice**: Add `%autoreload 2` magic to notebooks
+**Rationale**:
+- Automatically reloads modified modules before executing cells
+- Eliminates need for kernel restarts during development
+- Combines well with development mode installation
+**Trade-offs**:
+- Small performance overhead (negligible for our use case)
+
+### Data Structures
+
+#### Market Cap Storage
+**Choice**: Store in millions (not billions or raw dollars)
+**Rationale**:
+- Human-readable scale (avoiding scientific notation)
+- Sufficient precision for our analysis
+- Consistent with common financial reporting
+
+#### Date Handling
+**Choice**: Normalize all dates to datetime without time component
+**Rationale**:
+- Price data has mixed formats (some with time, some without)
+- Market data is daily, time-of-day irrelevant
+- Simplifies merging and comparisons
+
+---
+
+## Key Learnings & Insights
+
+### Technical Discoveries
+
+#### 1. Split Detection Challenges
+**Learning**: Raw split ratios contain noise from dividends and rounding errors
+**Impact**: Initial detection found many false positives (1-for-1 splits)
+**Solution**: 
+- Increase threshold to 15% (filter dividend effects)
+- Round to common split ratios (2:1, 3:1, 7:1, 3:4, etc.)
+- Filter out ratios within 15% of 1.0
+**Takeaway for future work**: Financial data requires aggressive noise filtering
+
+#### 2. Fiscal Year-End Complexity
+**Learning**: Period ending dates don't align with trading days
+**Impact**: Exact-date merges failed for 62% of records
+**Examples**: 
+- 2016-12-31 (Saturday) → no price data
+- 2016-09-24 (Apple's fiscal year-end) → unique date
+**Solution**: Nearest trading day matching with ±10 day window
+**Takeaway for future work**: Always account for market closures (weekends, holidays)
+
+#### 3. Data Quality Variability by Year
+**Learning**: Earlier years (2010-2012) have significantly less fundamental data
+**Impact**: 
+- FY2010: 0 records
+- FY2011: 1 record  
+- FY2012: 254 records
+- FY2013+: 400+ records
+**Hypothesis**: Dataset provider added historical fundamentals retroactively, incomplete for early years
+**Solution**: Focus analysis on 2012-2016 where data is more complete
+**Takeaway for future work**: Validate data completeness across entire time range before finalizing scope
+
+#### 4. Missing Data Patterns
+**Learning**: Missing data is not random - it's systematic
+**Patterns observed**:
+- Shares outstanding missing primarily for most recent fiscal year (companies don't report yet)
+- Price data missing for IPOs and delistings mid-year
+- Fundamentals missing for early years (2010-2011)
+**Solution**: Forward-fill from most recent valid value (handles 72% of missing shares)
+**Takeaway for future work**: Missing data imputation should consider the structure and reason for missingness
+
+#### 5. Performance of Vectorized Operations
+**Learning**: Pandas vectorized operations are orders of magnitude faster than loops
+**Example**: Daily market cap calculation for 431 companies × 2553 days
+- Loop-based approach: Would take minutes
+- Vectorized approach: <10 seconds
+**Takeaway for future work**: Always look for vectorization opportunities in time series operations
+
+#### 6. Jupyter Kernel State Management
+**Learning**: Jupyter kernels cache module imports, causing stale code issues
+**Impact**: Code changes to `src/` modules weren't reflected in notebooks without kernel restart
+**Solutions discovered**:
+- `%autoreload 2` magic (automatic, preferred)
+- Development mode installation (makes module editable)
+- Manual kernel restart (last resort)
+**Takeaway for future work**: Set up autoreload in all notebooks from the start
+
+#### 7. Git Ignore for Generated Artifacts
+**Learning**: Test coverage reports, processed data, and cache files should be git-ignored
+**Impact**: Discovered `htmlcov/` directory taking up space but unused
+**Solution**: Already handled in `.gitignore`, but should actively clean generated files
+**Takeaway for future work**: Regularly clean generated artifacts that aren't needed in version control
+
+### Domain-Specific Insights
+
+#### 1. Stock Splits Are Surprisingly Common
+**Observation**: 104 splits detected across 89 companies (2010-2016)
+**Notable examples**:
+- AAPL: 7-for-1 split (2014)
+- GOOGL: 2-for-1 split (2014)  
+- C (Citigroup): Multiple splits during recovery
+**Insight**: Any analysis of market cap must account for splits
+**Implications for network analysis**: Node sizes (market cap) will have discontinuities without proper handling
+
+#### 2. Market Cap "Spikes" Are Often Real Events
+**Observation**: After split adjustment, only 10 stocks show >5x YoY changes
+**Examples of REAL events**:
+- AAL: 9.3x jump (US Airways merger, 2014)
+- CHK: 85% drop (oil price collapse, 2015)
+- MA: Handled by split detection (was a split)
+**Insight**: Aggressively filtering "outliers" can remove real signal
+**Implications for network analysis**: Need to distinguish data errors from genuine market events
+
+#### 3. 2012 Hurricane Sandy Impact
+**Observation**: 2012 had only 250 trading days (vs 252 normal)
+**Cause**: NYSE closed Oct 29-30 due to Hurricane Sandy (first weather closure since 1888)
+**Insight**: External events can affect data availability
+**Implications for network analysis**: Time-based windows should account for actual trading days, not calendar days
+
+#### 4. Sector Correlation Patterns
+**Observation**: Within-sector correlations are significantly higher than cross-sector
+**Data**: Mean within-sector correlation ranges from 0.35-0.55 depending on sector
+**Insight**: GICS sectors capture meaningful market segmentation
+**Implications for network analysis**: Community detection should recover sector structure if working correctly
+
+#### 5. Sub-Industry Granularity
+**Observation**: 124 sub-industries, but top 15 represent majority of market cap
+**Insight**: Long-tail distribution - most companies concentrated in a few sub-industries
+**Implications for network analysis**: May want to focus on top sub-industries for initial visualization
+
+### Process Insights
+
+#### 1. Incremental Testing Saves Time
+**Learning**: Testing each function immediately reveals issues early
+**Example**: Split detection initially had inverted logic (multiply vs divide)
+**Impact**: Caught and fixed immediately, before building downstream dependencies
+**Takeaway**: Write and test in small increments, even if it feels slower initially
+
+#### 2. Documentation Is Living
+**Learning**: Development plans should be updated as work progresses
+**Impact**: This document captures design rationale and learnings for future reference
+**Takeaway**: Treat development plan as a living document, not a static spec
+
+#### 3. Exploratory Data Analysis Reveals Scope Gaps
+**Learning**: Initial data exploration often reveals requirements not in original plan
+**Example**: Discovered need for split adjustment, fiscal year mapping, nearest trading day matching
+**Impact**: Added ~4 hours of unplanned work, but critical for data quality
+**Takeaway**: Budget time for data exploration and be ready to adjust scope
+
+#### 4. Auto-reload Dramatically Improves Development Speed
+**Learning**: Kernel restarts break flow and waste time
+**Impact**: With `%autoreload 2`, development is much smoother
+**Takeaway**: Setup development infrastructure (autoreload, editable install) before writing analysis code
+
+#### 5. Type Hints Improve Code Quality
+**Learning**: Adding type hints catches errors early and improves IDE support
+**Example**: Would have caught `fundamentals_adjusted` vs `fundamentals_with_price_adjusted` variable name mismatch
+**Takeaway**: Use type hints for all new functions, especially with complex parameters
+
+---
+
+## Current Sprint
+
+**Sprint Goal**: Complete core correlation engine and network construction (Week 2-4)
+
+**Completed**:
+- ✅ Data Acquisition & Cleaning (with enhancements)
+- ✅ Split Adjustment System
+- ✅ Daily Market Cap Estimation
+- ✅ Development Infrastructure
+
+**Next Up**:
+- 🔜 Rolling Correlation Engine
+- 🔜 Network Construction & Filtering
+
+---
