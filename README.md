@@ -120,9 +120,16 @@ Stock-Correlation-Network-Visualizer/
    conda activate stock-correlation-viz
    ```
 
-3. **Verify installation**
+3. **Install the package in development mode**
+   ```bash
+   pip install -e .
+   ```
+   This allows the `src` modules to be imported from anywhere without path hacks.
+
+4. **Verify installation**
    ```bash
    python -c "import pandas, numpy, networkx, dash; print('All core dependencies installed!')"
+   pytest tests/test_setup.py -v
    ```
 
 ### Data Setup

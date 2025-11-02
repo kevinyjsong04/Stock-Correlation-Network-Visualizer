@@ -167,13 +167,18 @@ def backfill_shares_outstanding(
                 fundamentals.loc[idx, 'Shares_Outstanding_Adjusted'] = abs(most_recent_shares)
             else:
                 # Adjust shares for all future splits using the cleaned ratios
-                # split_ratio_clean < 1.0 means shares increased (forward split)
-                # split_ratio_clean > 1.0 means shares decreased (reverse split)
+                # When working BACKWARDS in time, we multiply by the split ratio
+                #
+                # Example: 7-for-1 split (ratio = 1/7 = 0.142857)
+                # - After split: 7B shares (most recent)
+                # - Before split: 7B * 0.142857 = 1B shares (historical)
+                #
+                # This is correct because:
+                # - Forward split ratio < 1.0 means shares INCREASED
+                # - So historical (before) had FEWER shares
+                # - multiply by ratio < 1.0 gives smaller number ✓
                 cumulative_adjustment = future_splits['split_ratio_clean'].prod()
-                
-                # The adjustment factor is the inverse of split ratio
-                # e.g., 2-for-1 split (ratio=0.5) means historical shares = current / 0.5 = current * 2
-                adjusted_shares = most_recent_shares / cumulative_adjustment
+                adjusted_shares = most_recent_shares * cumulative_adjustment
                 fundamentals.loc[idx, 'Shares_Outstanding_Adjusted'] = abs(adjusted_shares)
     
     return fundamentals
