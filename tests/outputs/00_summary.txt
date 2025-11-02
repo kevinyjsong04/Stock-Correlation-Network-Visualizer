@@ -1,0 +1,40 @@
+
+CORRELATION ANALYSIS SUMMARY
+============================================================
+
+Data Period: 2016-01-01 to 2016-12-31
+Stocks Analyzed: 50
+Trading Days: 252
+
+RETURN STATISTICS:
+  Mean:     0.000815
+  Std Dev:  0.027183
+  Min:      -0.427911
+  Max:      1.117031
+  Skewness: 5.304079
+  Kurtosis: 244.357247
+
+CORRELATION STATISTICS:
+  Mean:     0.3272
+  Median:   0.3152
+  Std Dev:  0.1526
+  Min:      -0.0649
+  Max:      0.9249
+  Q25:      0.2217
+  Q75:      0.4188
+
+  Total Pairs:     1225
+  Positive Corr:   1221 (99.7%)
+  Negative Corr:   4
+
+ROLLING CORRELATION (60-day window):
+  Time Points:     193
+  Mean Range:      [nan, nan]
+  Median Range:    [nan, nan]
+
+FILTERED NETWORKS:
+  Threshold 0.5:   248 edges
+  Top-10/ticker:   288 edges
+  Top-5/ticker:    114 edges
+
+============================================================
