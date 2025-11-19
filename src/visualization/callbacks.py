@@ -261,18 +261,17 @@ def register_all_callbacks(app) -> None:
         app: Dash application instance
         
     Note:
-        This is a placeholder. Actual callbacks will be registered in
-        separate modules (e.g., network_callbacks.py, time_callbacks.py)
-        and imported here.
+        Actual callbacks are registered in separate modules and imported here.
     """
     logger.info("Registering application callbacks...")
     
-    # Placeholder: Actual callbacks will be registered here
-    # from src.visualization.callbacks.network import register_network_callbacks
-    # from src.visualization.callbacks.time import register_time_callbacks
-    # from src.visualization.callbacks.filter import register_filter_callbacks
-    # 
-    # register_network_callbacks(app)
+    # Register network interaction callbacks
+    from src.visualization.network_callbacks import register_network_callbacks
+    register_network_callbacks(app)
+    
+    # Future callback modules will be registered here:
+    # from src.visualization.time_callbacks import register_time_callbacks
+    # from src.visualization.filter_callbacks import register_filter_callbacks
     # register_time_callbacks(app)
     # register_filter_callbacks(app)
     
