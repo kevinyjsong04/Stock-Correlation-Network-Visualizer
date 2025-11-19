@@ -131,22 +131,80 @@ def create_control_panel(config: Config) -> html.Div:
             html.Div(
                 [
                     html.Label("Time Period", className="control-label"),
+                    
+                    # Date range selector
+                    html.Div(
+                        [
+                            html.Label("Date Range", className="control-label-small"),
+                            dcc.DatePickerRange(
+                                id="date-range-picker",
+                                start_date=None,
+                                end_date=None,
+                                display_format="YYYY-MM-DD",
+                                className="date-picker",
+                            ),
+                        ],
+                        className="date-range-control",
+                    ),
+                    
+                    # Time slider with date marks
                     dcc.Slider(
                         id="time-slider",
                         min=0,
                         max=100,
                         value=50,
-                        marks=None,
+                        marks=None,  # Will be populated dynamically from available dates
                         tooltip={"placement": "bottom", "always_visible": True},
+                        updatemode="drag",  # Update while dragging
                     ),
-                    html.Div(id="time-display", className="time-display"),
+                    
+                    # Current time display
+                    html.Div(
+                        [
+                            html.Span("Current: ", className="time-label"),
+                            html.Span(id="time-display", children="No date selected", className="time-display"),
+                        ],
+                        className="time-display-container",
+                    ),
+                    
+                    # Animation controls
                     dbc.ButtonGroup(
                         [
-                            dbc.Button("⏮", id="time-rewind", size="sm"),
-                            dbc.Button("⏸", id="time-pause", size="sm"),
-                            dbc.Button("⏭", id="time-forward", size="sm"),
+                            dbc.Button("⏮", id="time-rewind", size="sm", title="Previous"),
+                            dbc.Button("⏸", id="time-pause", size="sm", title="Play/Pause"),
+                            dbc.Button("⏭", id="time-forward", size="sm", title="Next"),
                         ],
                         className="time-controls",
+                    ),
+                    
+                    # Animation speed control
+                    html.Div(
+                        [
+                            html.Label("Animation Speed", className="control-label-small"),
+                            dcc.Slider(
+                                id="animation-speed",
+                                min=0.5,
+                                max=5.0,
+                                step=0.5,
+                                value=1.0,
+                                marks={
+                                    0.5: "0.5x",
+                                    1.0: "1x",
+                                    2.0: "2x",
+                                    5.0: "5x",
+                                },
+                                tooltip={"placement": "bottom", "always_visible": False},
+                            ),
+                        ],
+                        className="speed-control",
+                    ),
+                    
+                    # Animation interval (hidden, used by dcc.Interval)
+                    dcc.Interval(
+                        id="animation-interval",
+                        interval=1000,  # 1 second default (will be adjusted by speed)
+                        disabled=True,  # Start paused
+                        n_intervals=0,
                     ),
                 ],
                 className="control-section",

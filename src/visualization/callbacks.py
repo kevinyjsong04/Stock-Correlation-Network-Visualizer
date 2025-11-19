@@ -269,10 +269,12 @@ def register_all_callbacks(app) -> None:
     from src.visualization.network_callbacks import register_network_callbacks
     register_network_callbacks(app)
     
+    # Register time control callbacks
+    from src.visualization.time_callbacks import register_time_callbacks
+    register_time_callbacks(app)
+    
     # Future callback modules will be registered here:
-    # from src.visualization.time_callbacks import register_time_callbacks
     # from src.visualization.filter_callbacks import register_filter_callbacks
-    # register_time_callbacks(app)
     # register_filter_callbacks(app)
     
     logger.info(f"Registered {len(_callback_registry)} callbacks")
