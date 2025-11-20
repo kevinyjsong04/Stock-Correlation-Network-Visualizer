@@ -472,6 +472,14 @@ def create_info_panel(config: Config) -> html.Div:
             html.Div(
                 [
                     html.H6("Selected Nodes", className="panel-title"),
+                    dbc.Button(
+                        "Clear Selection",
+                        id="clear-selection",
+                        size="sm",
+                        color="secondary",
+                        className="clear-button",
+                        style={"marginBottom": "10px"},
+                    ),
                     html.Div(id="selected-nodes-info", children="No nodes selected"),
                 ],
                 className="info-section",

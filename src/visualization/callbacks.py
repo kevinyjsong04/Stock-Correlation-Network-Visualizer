@@ -273,6 +273,10 @@ def register_all_callbacks(app) -> None:
     from src.visualization.time_callbacks import register_time_callbacks
     register_time_callbacks(app)
     
+    # Register comparison panel callbacks
+    from src.visualization.comparison_callbacks import register_comparison_callbacks
+    register_comparison_callbacks(app)
+    
     # Future callback modules will be registered here:
     # from src.visualization.filter_callbacks import register_filter_callbacks
     # register_filter_callbacks(app)
