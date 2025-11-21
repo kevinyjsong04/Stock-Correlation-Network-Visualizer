@@ -154,7 +154,7 @@ def register_comparison_callbacks(app) -> None:
     
     # Clear selection callback (optional - can be triggered by button)
     @app.callback(
-        Output("selected-nodes", "data"),
+        Output("selected-nodes", "data", allow_duplicate=True),
         Input("clear-selection", "n_clicks"),
         prevent_initial_call=True,
     )

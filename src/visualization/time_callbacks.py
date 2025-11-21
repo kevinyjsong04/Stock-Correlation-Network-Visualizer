@@ -87,8 +87,8 @@ def register_time_callbacks(app) -> None:
     # Update network when timestamp changes
     @app.callback(
         [
-            Output("cytoscape-network", "elements"),
-            Output("cytoscape-network", "stylesheet"),
+            Output("cytoscape-network", "elements", allow_duplicate=True),
+            Output("cytoscape-network", "stylesheet", allow_duplicate=True),
             Output("current-timestamp", "data"),
         ],
         [
@@ -287,7 +287,7 @@ def register_time_callbacks(app) -> None:
     
     # Auto-advance slider during animation
     @app.callback(
-        Output("time-slider", "value"),
+        Output("time-slider", "value", allow_duplicate=True),
         Input("animation-interval", "n_intervals"),
         State("time-slider", "value"),
         State("time-slider", "max"),
