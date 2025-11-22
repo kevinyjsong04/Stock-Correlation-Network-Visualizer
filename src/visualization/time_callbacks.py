@@ -100,7 +100,7 @@ def register_time_callbacks(app) -> None:
             State("app-state", "data"),
             State("current-timestamp", "data"),
         ],
-        prevent_initial_call=True,
+        prevent_initial_call='initial_duplicate',  # Allow initial call AND duplicates
     )
     def update_network_for_timestamp(
         slider_value,
@@ -295,7 +295,7 @@ def register_time_callbacks(app) -> None:
     )
     def auto_advance_timestamp(n_intervals, current_value, max_value):
         """Auto-advance timestamp during animation."""
-        global _current_timestamp_index
+        global _current_timestamp_index, _animation_playing
         
         if not _animation_playing:
             raise PreventUpdate
@@ -312,6 +312,37 @@ def register_time_callbacks(app) -> None:
             # Reached end, stop animation
             _animation_playing = False
             raise PreventUpdate
+    
+    # Callback to initialize UI controls when data is loaded
+    @app.callback(
+        [
+            Output("date-range-picker", "min_date_allowed"),
+            Output("date-range-picker", "max_date_allowed"),
+            Output("time-slider", "max", allow_duplicate=True),
+            Output("time-slider", "marks", allow_duplicate=True),
+        ],
+        Input("app-state", "data"),
+        prevent_initial_call='initial_duplicate',  # Allow initial call with duplicates
+    )
+    def initialize_ui_controls(app_state):
+        """Initialize date picker and slider when data loads."""
+        if not _available_timestamps:
+            # No data loaded yet - return defaults
+            return "2010-04-01", "2016-12-30", 85, {}
+        
+        # Set min and max to the actual data range
+        min_date = _available_timestamps[0].date()
+        max_date = _available_timestamps[-1].date()
+        
+        # Set slider max and create initial marks
+        n_timestamps = len(_available_timestamps)
+        marks = {}
+        step = max(1, n_timestamps // 10)
+        for i in range(0, n_timestamps, step):
+            marks[i] = _available_timestamps[i].strftime('%Y-%m')
+        marks[n_timestamps - 1] = _available_timestamps[-1].strftime('%Y-%m')
+        
+        return min_date, max_date, n_timestamps - 1, marks
     
     logger.info("Registered time control callbacks")
 

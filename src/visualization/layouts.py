@@ -140,6 +140,8 @@ def create_control_panel(config: Config) -> html.Div:
                                 id="date-range-picker",
                                 start_date=None,
                                 end_date=None,
+                                min_date_allowed="2010-04-01",  # Will be updated by callback based on actual data
+                                max_date_allowed="2016-12-30",  # Will be updated by callback based on actual data
                                 display_format="YYYY-MM-DD",
                                 className="date-picker",
                             ),
@@ -151,8 +153,8 @@ def create_control_panel(config: Config) -> html.Div:
                     dcc.Slider(
                         id="time-slider",
                         min=0,
-                        max=100,
-                        value=50,
+                        max=85,  # Will be updated dynamically based on actual data
+                        value=0,  # Start at first timestamp
                         marks=None,  # Will be populated dynamically from available dates
                         tooltip={"placement": "bottom", "always_visible": True},
                         updatemode="drag",  # Update while dragging
