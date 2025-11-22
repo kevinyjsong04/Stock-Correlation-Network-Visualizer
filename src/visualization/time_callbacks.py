@@ -30,6 +30,8 @@ _temporal_cache: Optional[TemporalCache] = None
 _available_timestamps: List[pd.Timestamp] = []
 _current_timestamp_index: int = 0
 _animation_playing: bool = False
+_correlation_matrices: Dict[pd.Timestamp, pd.DataFrame] = {}  # Store correlation matrices for filtering
+_node_attributes: Optional[pd.DataFrame] = None  # Store node attributes for filtering
 
 
 def initialize_temporal_cache(
@@ -46,7 +48,11 @@ def initialize_temporal_cache(
         filter_params: Parameters for filtering
         node_attributes: Optional node attributes DataFrame
     """
-    global _temporal_cache, _available_timestamps
+    global _temporal_cache, _available_timestamps, _correlation_matrices, _node_attributes
+    
+    # Store correlation matrices and node attributes for use by filter callbacks
+    _correlation_matrices = correlation_matrices
+    _node_attributes = node_attributes
     
     _temporal_cache = TemporalCache()
     _temporal_cache.precompute_networks(
@@ -90,6 +96,7 @@ def register_time_callbacks(app) -> None:
             Output("cytoscape-network", "elements", allow_duplicate=True),
             Output("cytoscape-network", "stylesheet", allow_duplicate=True),
             Output("current-timestamp", "data"),
+            Output("network-state", "data", allow_duplicate=True),
         ],
         [
             Input("time-slider", "value"),
@@ -111,7 +118,7 @@ def register_time_callbacks(app) -> None:
     ):
         """Update network visualization for selected timestamp."""
         if not _available_timestamps or _temporal_cache is None:
-            return [], [], None
+            return [], [], None, {}
         
         # Filter timestamps by date range if specified
         filtered_timestamps = _available_timestamps
@@ -125,7 +132,7 @@ def register_time_callbacks(app) -> None:
             )
         
         if not filtered_timestamps:
-            return [], [], None
+            return [], [], None, {}
         
         # Get timestamp from slider
         if slider_value is None:
@@ -141,7 +148,10 @@ def register_time_callbacks(app) -> None:
         G = _temporal_cache.get_network(timestamp)
         if G is None:
             logger.warning(f"No network found for timestamp {timestamp}")
-            return [], [], None
+            return [], [], None, {}
+        
+        # Get correlation matrix for this timestamp
+        corr_matrix = _correlation_matrices.get(timestamp)
         
         # Get visual encoding parameters from app state or config
         encoding_params = app_state.get("visual_encoding", {}) if app_state else {}
@@ -175,9 +185,18 @@ def register_time_callbacks(app) -> None:
         # Generate stylesheet
         stylesheet = generate_stylesheet(encoding_params)
         
+        # Store correlation matrix and node info in network state for filter callbacks
+        network_state = {
+            "correlation_matrix": corr_matrix.to_dict() if corr_matrix is not None else {},
+            "node_attributes": _node_attributes.to_dict() if _node_attributes is not None else {},
+            "timestamp": timestamp.isoformat(),
+            "node_count": G.number_of_nodes(),
+            "edge_count": G.number_of_edges(),
+        }
+        
         logger.debug(f"Updated network for timestamp {timestamp}")
         
-        return elements, stylesheet, timestamp.isoformat()
+        return elements, stylesheet, timestamp.isoformat(), network_state
     
     # Update slider marks and range when date range changes
     @app.callback(

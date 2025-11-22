@@ -22,6 +22,8 @@ from src.analytics.network import correlation_to_graph, filter_top_k_per_node
 from src.analytics.backbone import extract_mst, extract_pmfg
 from src.utils.logger import get_logger
 
+# Import to access global state from time_callbacks
+from src.visualization import time_callbacks
 
 logger = get_logger(name="visualization.filter_callbacks")
 
@@ -119,10 +121,14 @@ def register_filter_callbacks(app) -> None:
         if not ctx.triggered:
             raise PreventUpdate
         
-        # Get correlation matrix from app_state or network_state
+        # Get correlation matrix from network_state, app_state, or global state
         corr_matrix = None
+        current_timestamp = None
+        
+        # Try network_state first
         if network_state and "correlation_matrix" in network_state:
             corr_data = network_state.get("correlation_matrix")
+            current_timestamp = network_state.get("timestamp")
             if isinstance(corr_data, pd.DataFrame):
                 corr_matrix = corr_data
             elif isinstance(corr_data, dict):
@@ -131,6 +137,7 @@ def register_filter_callbacks(app) -> None:
                 except Exception as e:
                     logger.warning(f"Could not parse correlation matrix: {e}")
         
+        # Try app_state if not in network_state
         if corr_matrix is None and app_state and "correlation_matrix" in app_state:
             corr_data = app_state.get("correlation_matrix")
             if isinstance(corr_data, pd.DataFrame):
@@ -141,13 +148,39 @@ def register_filter_callbacks(app) -> None:
                 except Exception as e:
                     logger.warning(f"Could not parse correlation matrix: {e}")
         
+        # Fall back to global state from time_callbacks
+        if corr_matrix is None:
+            if hasattr(time_callbacks, '_correlation_matrices') and time_callbacks._correlation_matrices:
+                # Get the current timestamp from time_callbacks
+                if hasattr(time_callbacks, '_available_timestamps') and time_callbacks._available_timestamps:
+                    if hasattr(time_callbacks, '_current_timestamp_index'):
+                        idx = time_callbacks._current_timestamp_index
+                        if 0 <= idx < len(time_callbacks._available_timestamps):
+                            timestamp = time_callbacks._available_timestamps[idx]
+                            corr_matrix = time_callbacks._correlation_matrices.get(timestamp)
+                            current_timestamp = timestamp.isoformat()
+                            logger.info(f"Retrieved correlation matrix from global state for timestamp {timestamp}")
+        
         if corr_matrix is None or corr_matrix.empty:
             logger.warning("No correlation matrix available")
             return [], [], {}
         
-        # Get node attributes
+        # Get node attributes from network_state, app_state, or global state
         node_attributes = None
-        if app_state and "node_attributes" in app_state:
+        
+        # Try network_state first
+        if network_state and "node_attributes" in network_state:
+            attr_data = network_state.get("node_attributes")
+            if isinstance(attr_data, pd.DataFrame):
+                node_attributes = attr_data
+            elif isinstance(attr_data, dict):
+                try:
+                    node_attributes = pd.DataFrame(attr_data)
+                except Exception as e:
+                    logger.warning(f"Could not parse node attributes from network_state: {e}")
+        
+        # Try app_state if not in network_state
+        if node_attributes is None and app_state and "node_attributes" in app_state:
             attr_data = app_state.get("node_attributes")
             if isinstance(attr_data, pd.DataFrame):
                 node_attributes = attr_data
@@ -155,7 +188,13 @@ def register_filter_callbacks(app) -> None:
                 try:
                     node_attributes = pd.DataFrame(attr_data)
                 except Exception as e:
-                    logger.warning(f"Could not parse node attributes: {e}")
+                    logger.warning(f"Could not parse node attributes from app_state: {e}")
+        
+        # Fall back to global state from time_callbacks
+        if node_attributes is None:
+            if hasattr(time_callbacks, '_node_attributes') and time_callbacks._node_attributes is not None:
+                node_attributes = time_callbacks._node_attributes
+                logger.info("Retrieved node attributes from global state")
         
         # Build filter parameters
         filter_params = {}
@@ -238,11 +277,13 @@ def register_filter_callbacks(app) -> None:
             
             # Update network state
             updated_state = {
-                "correlation_matrix": corr_matrix,
+                "correlation_matrix": corr_matrix.to_dict() if isinstance(corr_matrix, pd.DataFrame) else corr_matrix,
+                "node_attributes": node_attributes.to_dict() if isinstance(node_attributes, pd.DataFrame) else {},
                 "filter_method": filter_method,
                 "filter_params": filter_params,
                 "node_count": G.number_of_nodes(),
                 "edge_count": G.number_of_edges(),
+                "timestamp": current_timestamp,
             }
             
             logger.info(
