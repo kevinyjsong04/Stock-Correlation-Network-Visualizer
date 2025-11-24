@@ -5,11 +5,11 @@ data:
   # Path to processed data
   processed_path: "data/processed/"
   cache_path: "data/cache/"
-  
+
   # Date range for analysis
   start_date: "2010-01-01"
   end_date: "2016-12-31"
-  
+
   # Minimum data requirements
   min_trading_days: 252  # At least 1 year of data
   max_missing_pct: 0.05  # At most 5% missing data
@@ -18,13 +18,13 @@ data:
 correlation:
   # Rolling window size in trading days
   window: 60
-  
+
   # Correlation method: 'pearson', 'spearman', 'kendall'
   method: "pearson"
-  
+
   # Minimum correlation for edge creation
   min_correlation: 0.0
-  
+
   # Use log returns (recommended for financial data)
   use_log_returns: true
 
@@ -32,21 +32,21 @@ correlation:
 network:
   # Default filtering method: 'threshold', 'top_k', 'mst', 'pmfg'
   default_filter: "threshold"
-  
+
   # Threshold filtering
   threshold:
     default: 0.5
     min: 0.0
     max: 1.0
     step: 0.05
-  
+
   # Top-k filtering (edges per node)
   top_k:
     default: 10
     min: 1
     max: 50
     step: 1
-  
+
   # Backbone extraction
   backbone:
     enable_mst: true
@@ -56,13 +56,13 @@ network:
 community:
   # Algorithm: 'leiden', 'louvain'
   algorithm: "leiden"
-  
+
   # Resolution parameter (higher = more communities)
   resolution: 1.0
-  
+
   # Number of iterations
   n_iterations: 10
-  
+
   # Random seed for reproducibility
   random_seed: 42
 
@@ -72,7 +72,7 @@ centrality:
   compute_degree: true
   compute_betweenness: true
   compute_eigenvector: true
-  
+
   # Betweenness sampling (for performance)
   betweenness_k: null  # null = exact, integer = sample k nodes
 
@@ -80,28 +80,28 @@ centrality:
 visualization:
   # Node color encoding: 'sector', 'industry', 'community', 'centrality'
   node_color: "community"
-  
+
   # Node size encoding: 'market_cap', 'degree', 'betweenness', 'eigenvector', 'constant'
   node_size: "market_cap"
-  
+
   # Edge color encoding: 'correlation_sign', 'correlation_strength'
   edge_color: "correlation_sign"
-  
+
   # Edge width: proportional to correlation strength
   edge_width_scale: 5.0
-  
+
   # Color schemes
   colors:
     positive_correlation: "#2E86AB"  # Blue
     negative_correlation: "#A23B72"  # Red
     node_default: "#C8C8C8"  # Gray
-  
+
   # Node size range (pixels)
   node_size_range: [10, 50]
-  
+
   # Layout algorithm: 'cose', 'cola', 'circle', 'grid', 'random', 'preset'
   layout_algorithm: "cose"
-  
+
   # Layout parameters
   layout:
     # Force-directed layout settings (cose, cola)
@@ -109,11 +109,11 @@ visualization:
     edge_elasticity: 150  # More flexible edges
     node_repulsion: 20000  # Increased to prevent overlaps
     ideal_edge_length: 150  # Increased for more space
-    
+
     # Animation
     animate: true
     animation_duration: 800  # ms - slightly faster
-    
+
     # Stabilization
     cache_layouts: true
     warm_start: true
@@ -123,19 +123,19 @@ performance:
   # Maximum number of nodes to render without warning
   max_nodes_no_warning: 500
   max_nodes_hard_limit: 1000
-  
+
   # Maximum number of edges to render
   max_edges_no_warning: 2000
   max_edges_hard_limit: 5000
-  
+
   # Caching
   enable_caching: true
   cache_format: "parquet"  # 'parquet', 'hdf5', 'pickle'
-  
+
   # Progressive rendering
   progressive_rendering: true
   render_nodes_first: true
-  
+
   # Callback throttling (ms)
   slider_throttle: 100
   filter_throttle: 500
@@ -146,16 +146,16 @@ app:
   host: "127.0.0.1"
   port: 8050
   debug: true
-  
+
   # Title and branding
   title: "Stock Correlation Network Visualizer"
-  
+
   # Theme: 'light', 'dark'
   theme: "light"
-  
+
   # Enable animations
   enable_animations: true
-  
+
   # Logging level: 'DEBUG', 'INFO', 'WARNING', 'ERROR'
   log_level: "INFO"
 

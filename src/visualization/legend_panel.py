@@ -37,7 +37,7 @@ def create_node_color_legend(
             legend_items.append(
                 html.Div([
                     html.Span(
-                        "●",
+                        "*",
                         style={
                             "color": color,
                             "fontSize": "20px",
@@ -136,7 +136,7 @@ def create_node_size_legend(
         size_items.append(
             html.Div([
                 html.Span(
-                    "●",
+                    "*",
                     style={
                         "fontSize": f"{size}px",
                         "marginRight": "8px",
@@ -175,7 +175,7 @@ def create_edge_color_legend(encoding_mode: str) -> html.Div:
         return html.Div([
             html.Div([
                 html.Span(
-                    "—",
+                    "-",
                     style={
                         "color": "#2196F3",  # Blue
                         "fontSize": "20px",
@@ -187,7 +187,7 @@ def create_edge_color_legend(encoding_mode: str) -> html.Div:
             ], style={"marginBottom": "4px"}),
             html.Div([
                 html.Span(
-                    "—",
+                    "-",
                     style={
                         "color": "#F44336",  # Red
                         "fontSize": "20px",
@@ -203,7 +203,7 @@ def create_edge_color_legend(encoding_mode: str) -> html.Div:
         return html.Div([
             html.Div([
                 html.Span(
-                    "—",
+                    "-",
                     style={
                         "color": "#0D47A1",  # Dark blue
                         "fontSize": "20px",
@@ -215,7 +215,7 @@ def create_edge_color_legend(encoding_mode: str) -> html.Div:
             ], style={"marginBottom": "4px"}),
             html.Div([
                 html.Span(
-                    "—",
+                    "-",
                     style={
                         "color": "#42A5F5",  # Medium blue
                         "fontSize": "20px",
@@ -227,7 +227,7 @@ def create_edge_color_legend(encoding_mode: str) -> html.Div:
             ], style={"marginBottom": "4px"}),
             html.Div([
                 html.Span(
-                    "—",
+                    "-",
                     style={
                         "color": "#E0E0E0",  # Light gray
                         "fontSize": "20px",

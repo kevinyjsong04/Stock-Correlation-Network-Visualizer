@@ -350,24 +350,24 @@ def register_time_callbacks(app) -> None:
         if triggered_id == "time-pause":
             # Toggle play/pause
             _animation_playing = not _animation_playing
-            button_text = "⏸" if _animation_playing else "▶"
+            button_text = "Pause" if _animation_playing else "Play"
             return not _animation_playing, interval, button_text
         
         elif triggered_id == "time-rewind":
             # Move to previous timestamp (but don't auto-play)
             if _current_timestamp_index > 0:
                 _current_timestamp_index -= 1
-            return True, interval, "⏸"  # Keep paused
+            return True, interval, "Pause"
         
         elif triggered_id == "time-forward":
             # Move to next timestamp (but don't auto-play)
             if _current_timestamp_index < len(_available_timestamps) - 1:
                 _current_timestamp_index += 1
-            return True, interval, "⏸"  # Keep paused
+            return True, interval, "Pause"
         
         elif triggered_id == "animation-speed":
             # Update speed but maintain play/pause state
-            return not _animation_playing, interval, "⏸" if _animation_playing else "▶"
+            return not _animation_playing, interval, "Pause" if _animation_playing else "Play"
         
         raise PreventUpdate
     

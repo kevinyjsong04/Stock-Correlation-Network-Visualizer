@@ -1,11 +1,3 @@
-"""
-Setup configuration for Stock Correlation Network Visualizer.
-
-This allows installing the package in development mode:
-    pip install -e .
-
-This makes the src/ modules importable without sys.path hacks.
-"""
 
 from setuptools import setup, find_packages
 
@@ -38,4 +30,3 @@ setup(
         ]
     },
 )
-
