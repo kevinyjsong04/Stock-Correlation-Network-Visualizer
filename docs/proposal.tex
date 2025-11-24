@@ -1,0 +1,138 @@
+\documentclass[11pt,twocolumn]{article}
+
+% Page layout & fonts
+\usepackage[margin=1in]{geometry}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{balance}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage[font=small,labelfont=bf]{caption}
+
+% Headings: size & spacing
+\usepackage{titlesec}
+\titleformat*{\section}{\bfseries\normalsize}
+\titleformat*{\subsection}{\bfseries\small}
+\titleformat*{\subsubsection}{\bfseries\footnotesize}
+\titlespacing\section{0pt}{*1.2}{*0.8}
+\titlespacing*{\subsection}{-3pt}{4\baselineskip}{2\baselineskip}
+
+% Global paragraph spacing (compact)
+\setlength{\parskip}{2pt plus 1pt minus 1pt} % space between paragraphs
+\setlength{\parindent}{1em}                  % first-line indent
+\raggedbottom                                % avoid vertical stretch in two-column mode
+
+% Tight lists
+\setlist{nosep,topsep=2pt,partopsep=0pt,parsep=0pt,itemsep=0pt}
+
+% Run-in paragraph headings (you use \paragraph{...})
+\titleformat{\paragraph}[runin]{\bfseries}{}{}{}
+\titlespacing*{\paragraph}{0pt}{0.25\baselineskip}{0.25em}
+
+% Title block spacing/placement
+\usepackage{titling}
+\setlength{\droptitle}{-4.0em}
+\pretitle{\centering\Large\bfseries}
+\posttitle{\par\vspace{0.0em}}
+\preauthor{\centering\normalsize}
+\postauthor{\par\vspace{-1.0em}}
+\predate{}\postdate{}
+
+% Optional helpers (ASCII-safe doc)
+% \usepackage[T1]{fontenc}
+% \usepackage[utf8]{inputenc}
+
+\title{\large Interactive Visualization of Stock Correlation Networks\\[-0.0em]{\normalsize CSE 6242 Project Proposal (Team 49)}}
+\author{Florin Brunner \quad Erik Li \quad Kevin Song}
+\date{}
+
+\begin{document}
+
+\makeatletter
+\twocolumn[
+\begin{@twocolumnfalse}
+\maketitle
+\end{@twocolumnfalse}
+]
+\makeatother
+
+\paragraph{Introduction and Objective (Q1)}
+We will build an interactive graph that shows how relationships among publicly traded companies change over time. Each company is a node, and edges indicate when two stocks move together, based on correlations of daily returns over a recent window. Users can simplify the view with a tunable correlation threshold or by keeping the top-$k$ links per node, and may overlay a minimum spanning tree as a clear backbone. A time slider steps through market conditions, while filters for sector and basic structure support focused views. Visual encodings keep the picture readable: node color can reflect sector or industry; node size can reflect market cap or a chosen fundamental; edge thickness conveys the strength of a relationship; edge color and/or solid versus dashed edges denote positive versus negative correlation. Users can multi-select companies to open a comparison panel with key fundamentals and cumulative return curves rebased to 1 at the selection time. Our objective is a legible, explorable view of market structure, enabling users to easily identify sector communities, cross-sector bridges, periods of compression during stress, as well as firms that act as persistent anchors versus transient connectors.
+
+\paragraph{Background and Current Practice (Q2).} Market co-movement is typically analyzed from correlation matrices that are clustered or filtered into sparse structures to reveal sectoral organization. A canonical approach extracts a minimum spanning tree (MST) that exposes an ``economic taxonomy'' of stocks \cite{mantegna99,tumminello10}, while the planar maximally filtered graph (PMFG) retains additional significant links (triangles/cliques) to capture richer structure than a tree \cite{tumminello05,tumminello10}. Because correlations evolve with market conditions, rolling-window analyses and snapshot comparisons are used to study structural change and crisis-driven compression of the network \cite{onnela03}, aligning with the broader temporal-networks perspective that emphasizes time-aware modeling choices \cite{holme12}. Cluster discovery on these filtered graphs is commonly performed via modularity optimization (e.g., Louvain) \cite{blondel08}, with recent work favoring Leiden for better-connected, more stable communities \cite{traag19}. For visual analysis, node-link diagrams with force-directed layouts (e.g., ForceAtlas2) are widespread in practice to reveal dense communities and bridges \cite{jacomy14}, yet readability can degrade as network size grows, where matrix views may outperform node-link for larger, denser graphs \cite{ghoniem04}. In short, current workflows remain largely static and offline—analysts recompute snapshots, compare figures by hand, and lack an integrated, interactive medium to tune windows, thresholds, and subsets while inspecting evolving correlation structure in real time \cite{tumminello10}.
+
+\paragraph{Our Approach and Why It Will Succeed (Q3).} We propose a system fusing a rolling-window correlation engine with interactive network visualization to make market structure explorable in real time. Our contributions span computation and visualization: (i) \emph{Dynamic network filtering and caching:} for user-selected windows we compute log-return correlations and construct sparse graphs via tunable threshold or top-$k$ per node, with optional MST or PMFG backbones \cite{mantegna99,tumminello05}; per-snapshot caching and progressive rendering ensure responsiveness. (ii) \emph{Integrated analytics in-view:} nodes colored by Leiden communities \cite{traag19}, edges encode sign and magnitude, and degree/eigenvector/betweenness metrics reveal anchors and bridges; stability and sector-alignment summaries enable rapid checks against known taxonomies \cite{tumminello10}. (iii) \emph{Linked multi-view comparison:} multi-select opens a side panel with fundamentals and normalized cumulative returns synchronized to the chosen window \cite{wong24}. For temporal reading at scale, we stabilize layouts (initialize once, reuse coordinates, constrained by sector centroids) using force-directed schemes \cite{jacomy14} informed by dynamic-graph design \cite{beck17}, with optional matrix mini-views for dense representations.
+
+\paragraph{Who Cares? (Q4) and Impact if Successful (Q5).} The primary users include portfolio and risk managers, quantitative and macro analysts, and finance educators. Portfolio managers can quickly assess unintended concentration by inspecting sector clusters and cross-sector bridges; risk teams can monitor correlation compression as a soft signal of systemic stress; researchers and students can generate and test hypotheses about regime shifts and sector decoupling in context. Because correlations tighten during crises and relax in calmer periods \cite{onnela03,miskiewicz22}, an interactive, time-aware network makes these dynamics immediately legible rather than buried in static matrices \cite{tumminello10}.
+
+If successful, the system delivers: (i) \emph{Analytic gains}—we will quantify community–sector alignment (e.g., NMI between detected communities and GICS), track structural indicators across time (density, average shortest path, clustering), and verify crisis signatures such as network compression and reduced path length \cite{onnela03,miskiewicz22}; we will also report stability of central nodes across windows. (ii) \emph{User performance gains}—a mini study (N$\approx$6--10) will compare our tool to static heatmaps/MST snapshots on tasks like “identify a pair that diverged in year $y$” or “find the most central bridge in sector $s$,” measuring time-to-answer and accuracy, with the hypothesis that interactive filtering and linked views yield faster, more correct responses. Beyond finance classes and desks, the framework generalizes to other correlation domains where evolving structure matters (e.g., neuroscience, climate, and IoT/power-grid sensing).
+
+\paragraph{Risks and Payoffs (Q6).} Primary risks are (i) \emph{performance and clutter} when correlations spike (dense graphs), (ii) \emph{weak structure} if windows are ill-chosen or market-mode dominates, and (iii) \emph{UI overload}. Mitigations: progressive disclosure (hide long tails, hover-to-expand neighbors), lazy edge rendering and level-of-detail thinning at low thresholds, snapshot precomputation with coordinate reuse, and throttled interactions (compute on mouse-up). We will test multiple windows (e.g., 60d) and de-trending to recover sectoral structure when the first principal component swamps signal \cite{tumminello10}. Our tentative goal is to achieve \(<500\text{ ms}\) latency per interaction.
+
+\paragraph{Cost (Q7).} We will start off using the New York Stock Exchange (2010--2016) dataset \cite{kaggle-nyse} from Kaggle (free) and time-permitting, will join this with more recent data obtained through FactSet (paid, but one member from our group has an ongoing subscription). The baseline Kaggle dataset spans \(\sim500\) stocks across \(\sim1,764\) trading days (\(\sim7\) years); rolling correlations and per-snapshot metrics are laptop-tractable (a few GB for caches). In terms of software, we plan to use an open-source Python stack with negligible cost. Based on our current estimates, this project is achievable with three team members devoting 60--80 hours each.
+
+\section*{Plan of Activities (Q8)}
+% Guarded include: will show placeholder frame if the file is missing
+\noindent
+\IfFileExists{plan_table.png}{\includegraphics[width=80mm]{plan_table.png}}{}
+\noindent\textbf{Effort Statement:} All team members contributed equally to the proposal, and we plan to maintain an equal distribution of work.
+
+\noindent\textbf{Weeks 0--2:} \emph{Planning $\&$ Data Prep} - Select topic, acquire, and clean NYSE/S$\&$P~500 data. Conduct literature review on correlation networks. Draft project proposal and presentation.
+
+\noindent\textbf{Weeks 2--4:} \emph{Core Engine Development} - Implement Python correlation engine for yearly network snapshots. Build functions for graph metrics. Integrate financial data and design visual encodings.
+
+\noindent\textbf{Weeks 4--5:} \emph{UI Implementation} - Build an interactive Dash app with a Cytoscape network, time slider, and information panel.
+
+\noindent\textbf{Weeks 6--7:} \emph{Refinement $\&$ User Study} - Add UI features (legend, node toggles, animation). Conduct a small user evaluation (N$\approx$6--8) and test performance.
+
+\noindent\textbf{Week 8:} \emph{Final Deliverables} - Assemble results, create poster/video, and finalize written report, ensuring all deliverables are ready by Nov~21.
+
+\paragraph{Checkpoints and Success Metrics (Q9).} Midterm exam (Oct~31): Progress Report with a working prototype demonstrating basic interactivity. Final exam: project presentation and report showing the tool’s ability to reveal market communities and regime shifts.
+
+% Balance columns on the last page of main text, then start references on a new page
+\balance
+\clearpage
+
+% -------------------- REFERENCES (full list; prints even if not cited) --------------------
+% Full-width "References" heading above a two-column bibliography
+\clearpage
+\twocolumn[
+\begin{@twocolumnfalse}
+\section*{References}
+\end{@twocolumnfalse}
+]
+
+\begingroup
+\renewcommand{\section}[2]{}%
+\balance % if you're using the balance package
+\begin{thebibliography}{99}\itemsep0pt \small
+\bibitem{kaggle-nyse} Gawlik, D. (2016). New York Stock Exchange: S\&P 500 companies historical prices with fundamental data [Dataset]. \emph{Kaggle}. Available at \url{https://www.kaggle.com/datasets/dgawlik/nyse}.
+\bibitem{mantegna99} Mantegna, R.N. (1999). Hierarchical structure in financial markets. \emph{Eur. Phys. J. B} 11, 193--197.
+\bibitem{tumminello05} Tumminello, M., Aste, T., Di Matteo, T., N. Mantegna, R. (2005). A tool for filtering information in complex systems. \emph{PNAS} 102(30):10421--10426.
+\bibitem{tumminello10} Tumminello, M., Lillo, F., \& Mantegna, R.N. (2010). Correlation, hierarchies, and networks in financial markets. \emph{J. Econ. Behav. Org.} 75(1):40--58.
+\bibitem{onnela03} Onnela, J.-P., Chakraborti, A., Kaski, K., Kertész, J., Kanto, A. (2003). Dynamics of market correlations. \emph{Phys. Rev. E} 68:056110.
+\bibitem{traag19} Traag, V.A., Waltman, L., van Eck, N.J. (2019). From Louvain to Leiden. \emph{Sci. Rep.} 9:5233.
+\bibitem{jacomy14} Jacomy, M., Venturini, T., Heymann, S., Bastian, M. (2014). ForceAtlas2. \emph{PLoS ONE} 9(6):e98679.
+\bibitem{wong24} Wong, K.K. et al. (2024). Prismatic: Interactive Multi-View Cluster Analysis of Concept Stocks. arXiv:2402.08978.
+\bibitem{huang21} Huang, Y., \& Chen, F. (2021). Community structure and systemic risk of bank correlation networks. \emph{Algorithms} 14(6):162.
+\bibitem{miskiewicz22} Miskiewicz, J., \& Bonarska-Kujawa, D. (2022). Evolving network analysis of S\&P 500 components. \emph{Entropy} 24(1):21.
+\bibitem{bonanno03} Bonanno, G., Caldarelli, G., Lillo, F., Mantegna, R.N. (2003). Topology of correlation-based minimal spanning trees. \emph{Phys. Rev. E} 68:046130.
+\bibitem{kenett10} Kenett, D.Y., Tumminello, M., Madi, A., Gur-Gershgoren, G., Ben-Jacob, E. (2010). Dominating clasp of global financial network. \emph{PLoS ONE} 5(7):e11724.
+\bibitem{blondel08} Blondel, V.D., Guillaume, J.-L., Lambiotte, R., Lefebvre, E. (2008). Fast unfolding of communities. \emph{J. Stat. Mech.} P10008.
+\bibitem{fortunato10} Fortunato, S. (2010). Community detection in graphs. \emph{Phys. Rep.} 486:75--174.
+\bibitem{newman04} Newman, M.E.J. (2004). Analysis of weighted networks. \emph{Phys. Rev. E} 70:056131.
+\bibitem{brandes01} Brandes, U. (2001). A faster algorithm for betweenness centrality. \emph{J. Math. Sociol.} 25(2):163--177.
+\bibitem{fr} Fruchterman, T.M.J., \& Reingold, E.M. (1991). Graph drawing by force-directed placement. \emph{Software: Practice and Experience} 21(11):1129--1164.
+\bibitem{kk} Kamada, T., \& Kawai, S. (1989). An algorithm for drawing general undirected graphs. \emph{Inf. Process. Lett.} 31(1):7--15.
+\bibitem{holme12} Holme, P., \& Saramäki, J. (2012). Temporal networks. \emph{Phys. Rep.} 519(3):97--125.
+\bibitem{beck17} Beck, F., Burch, M., Diehl, S., Weiskopf, D. (2017). A taxonomy and survey of dynamic graph visualization. \emph{CGF} 36(6):133--159.
+\bibitem{ghoniem04} Ghoniem, M., Fekete, J.-D., Castagliola, P. (2004). On readability of matrices vs. node-link diagrams. \emph{INFOVIS}.
+\bibitem{aste10} Aste, T., Shaw, W., Di Matteo, T. (2010). Correlation structure and dynamics in volatile markets. \emph{New J. Phys.} 12:085009.
+\bibitem{tumminello07} Tumminello, M., Aste, T., Di Matteo, T., Mantegna, R.N. (2007). Correlation based networks of equities. \emph{Int. J. Bifurcation and Chaos} 17(07):2319--2329.
+\bibitem{munzner14} Munzner, T. (2014). \emph{Visualization Analysis and Design}. CRC Press.
+\bibitem{tufte90} Tufte, E.R. (1990). \emph{Envisioning Information}. Graphics Press.
+\end{thebibliography}
+\balance
+
+\end{document}

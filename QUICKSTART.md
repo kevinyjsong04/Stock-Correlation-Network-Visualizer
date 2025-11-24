@@ -75,20 +75,20 @@ bash scripts/download_data.sh
 
 ```
 Stock-Correlation-Network-Visualizer/
-├── src/                    # Source code
-│   ├── data/              # Data acquisition and preprocessing
-│   ├── analytics/         # Correlation and network analysis
-│   ├── visualization/     # Dash app and UI components
-│   └── utils/             # Configuration and logging
-├── data/                  # Data storage (not in git)
+├── src/                  # Source code
+│   ├── data/             # Data acquisition and preprocessing
+│   ├── analytics/        # Correlation and network analysis
+│   ├── visualization/    # Dash app and UI components
+│   └── utils/            # Configuration and logging
+├── data/                 # Data storage (not in git)
 │   ├── raw/              # Original datasets
 │   ├── processed/        # Cleaned data
 │   └── cache/            # Pre-computed results
-├── tests/                 # Unit and integration tests
-├── notebooks/             # Jupyter notebooks for exploration
-├── config/                # Configuration files
-├── scripts/               # Utility scripts
-└── docs/                  # Documentation
+├── tests/                # Unit and integration tests
+├── notebooks/            # Jupyter notebooks for exploration
+├── config/               # Configuration files
+├── scripts/              # Utility scripts
+└── docs/                 # Documentation
 ```
 
 ## Next Steps
