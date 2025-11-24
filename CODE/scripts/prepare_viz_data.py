@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 
+import sys
 from pathlib import Path
 import pandas as pd
 import numpy as np
 from tqdm import tqdm
+
+sys.path.append(str(Path(__file__).parent.parent))
 
 from src.utils.cache import CacheManager
 
@@ -42,16 +45,20 @@ def main():
 
  for i in tqdm(range(window, len(returns), step), desc="Computing correlations"):
 
- window_returns = returns.iloc[i-window:i]
+  window_returns = returns.iloc[i-window:i]
 
- if window_returns.notna().sum().min() < window * 0.8:
-  continue
+  if window_returns.notna().sum().min() < window * 0.8:
+   continue
 
- corr_matrix = window_returns.corr(method='pearson')
+  corr_matrix = window_returns.corr(method='pearson')
 
- timestamp = returns.index[i]
- timestamps.append(timestamp)
- correlations[timestamp] = corr_matrix
+  timestamp = returns.index[i]
+  timestamps.append(timestamp)
+  correlations[timestamp] = corr_matrix
+
+ if not timestamps:
+  print("\n[ERROR] No valid correlation windows found. Check data coverage and try again.")
+  return
 
  print(f" Computed {len(correlations)} correlation matrices")
  print(f" Time points: {timestamps[0]} to {timestamps[-1]}")
@@ -102,7 +109,8 @@ def main():
  print(f" - Date range: {timestamps[0].date()} to {timestamps[-1].date()}")
  print(f" - Correlation window: {window} days")
  print(f"\nReady to visualize! Run:")
- print(f" python src/visualization/app.py")
+ print(f" python scripts/run_app_with_data.py")
+ print(f" or bash START_APP.sh")
  print(f" Then open: http://127.0.0.1:8050")
 
 if __name__ == "__main__":
