@@ -25,6 +25,51 @@ from src.utils.logger import get_logger
 logger = get_logger(name="visualization.time_callbacks")
 
 
+def _build_color_map(G: nx.Graph, color_mode: str) -> Dict[str, str]:
+    """Build color map for categorical node color encodings.
+    
+    Args:
+        G: NetworkX graph with node attributes
+        color_mode: 'sector', 'industry', or 'community'
+        
+    Returns:
+        Dictionary mapping category values to hex colors
+    """
+    # Colorblind-friendly palette (Wong 2011 + extended)
+    colors = [
+        '#E69F00',  # Orange
+        '#56B4E9',  # Sky Blue
+        '#009E73',  # Bluish Green
+        '#F0E442',  # Yellow
+        '#0072B2',  # Blue
+        '#D55E00',  # Vermillion
+        '#CC79A7',  # Reddish Purple
+        '#999999',  # Gray
+        '#661100',  # Dark Red
+        '#6699CC',  # Light Blue
+        '#882255',  # Purple
+        '#44AA99',  # Teal
+        '#DDCC77',  # Sand
+        '#AA4499',  # Pink
+        '#117733',  # Green
+    ]
+    
+    # Extract unique values for the color mode
+    unique_values = set()
+    for node_id, node_data in G.nodes(data=True):
+        if color_mode in node_data and node_data[color_mode] is not None:
+            unique_values.add(str(node_data[color_mode]))
+    
+    # Create color mapping
+    color_map = {}
+    sorted_values = sorted(unique_values)
+    for i, value in enumerate(sorted_values):
+        color_map[value] = colors[i % len(colors)]
+    
+    logger.debug(f"Built color map for {color_mode}: {len(color_map)} categories")
+    return color_map
+
+
 # Global temporal cache instance (will be initialized by app)
 _temporal_cache: Optional[TemporalCache] = None
 _available_timestamps: List[pd.Timestamp] = []
@@ -117,6 +162,8 @@ def register_time_callbacks(app) -> None:
         current_timestamp,
     ):
         """Update network visualization for selected timestamp."""
+        global _current_timestamp_index
+        
         if not _available_timestamps or _temporal_cache is None:
             return [], [], None, {}
         
@@ -141,6 +188,9 @@ def register_time_callbacks(app) -> None:
         # Map slider value to filtered timestamps
         if slider_value >= len(filtered_timestamps):
             slider_value = len(filtered_timestamps) - 1
+        
+        # Update global timestamp index
+        _current_timestamp_index = int(slider_value)
         
         timestamp = filtered_timestamps[int(slider_value)]
         
@@ -182,8 +232,14 @@ def register_time_callbacks(app) -> None:
             except Exception as e:
                 logger.debug(f"Could not initialize from previous timestamp: {e}")
         
+        # Build color map for categorical encodings
+        node_color_mode = encoding_params.get("node_color", "sector")
+        color_map = None
+        if node_color_mode in ["sector", "industry", "community"]:
+            color_map = _build_color_map(G, node_color_mode)
+        
         # Generate stylesheet
-        stylesheet = generate_stylesheet(encoding_params)
+        stylesheet = generate_stylesheet(encoding_params, color_map)
         
         # Store correlation matrix and node info in network state for filter callbacks
         network_state = {

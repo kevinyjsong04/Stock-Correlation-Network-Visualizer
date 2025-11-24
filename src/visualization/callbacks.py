@@ -281,6 +281,14 @@ def register_all_callbacks(app) -> None:
     from src.visualization.filter_callbacks import register_filter_callbacks
     register_filter_callbacks(app)
     
+    # Register legend panel callbacks
+    from src.visualization.legend_callbacks import register_legend_callbacks
+    register_legend_callbacks(app)
+    
+    # Register help modal callbacks
+    from src.visualization.help_callbacks import register_help_callbacks
+    register_help_callbacks(app)
+    
     logger.info(f"Registered {len(_callback_registry)} callbacks")
 
 

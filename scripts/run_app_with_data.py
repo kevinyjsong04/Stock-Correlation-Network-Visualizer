@@ -45,3 +45,4 @@ from src.visualization.app import run_server
 
 run_server(host="127.0.0.1", port=8050, debug=True)
 
+

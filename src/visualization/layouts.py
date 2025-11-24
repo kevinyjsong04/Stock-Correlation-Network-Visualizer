@@ -11,6 +11,7 @@ import dash_bootstrap_components as dbc
 import dash_cytoscape as cyto
 
 from src.utils.config import Config
+from src.visualization.help_modal import create_help_modal
 
 
 def create_main_layout(config: Config) -> html.Div:
@@ -61,6 +62,9 @@ def create_main_layout(config: Config) -> html.Div:
             
             # Footer
             create_footer(),
+            
+            # Help Modal
+            create_help_modal(),
             
             # Hidden divs for storing app state
             dcc.Store(id="app-state", data={}),
@@ -311,9 +315,11 @@ def create_control_panel(config: Config) -> html.Div:
                                     {"label": "Sector", "value": "sector"},
                                     {"label": "Industry", "value": "industry"},
                                     {"label": "Community", "value": "community"},
-                                    {"label": "Centrality", "value": "centrality"},
+                                    {"label": "Degree", "value": "degree"},
+                                    {"label": "Betweenness", "value": "betweenness"},
+                                    {"label": "Eigenvector", "value": "eigenvector"},
                                 ],
-                                value=config.get("visualization.node_color", "community"),
+                                value=config.get("visualization.node_color", "sector"),
                                 clearable=False,
                             ),
                         ],

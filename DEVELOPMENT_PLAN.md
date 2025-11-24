@@ -918,170 +918,658 @@ Week 8:   Final Deliverables
 
 ---
 
-### Week 6-7: Refinement & User Study
-
-#### ⏸️ Performance Optimization
+#### ✅ Data Integration & Production Deployment
 **Priority**: High
-**Status**: Backlog
-**Description**: Profile and optimize for target latency <500ms per interaction
-
-**Areas to Optimize**:
-- Correlation computation
-- Network construction
-- Layout computation
-- Rendering large networks
-- Callback execution
+**Status**: COMPLETE
+**Started**: 2025-11-23
+**Completed**: 2025-11-23
+**Description**: Integrate real NYSE data, prepare visualization data, and deploy production-ready application
 
 **Implementation Steps**:
-1. **Profile current performance** (1 hour)
-   - Use cProfile and line_profiler
-   - Identify bottlenecks
-   - Measure key operations:
-     - Correlation computation time
-     - Network construction time
-     - Layout computation time
-     - Rendering time
-     - Callback latency
+1. **Data acquisition and preprocessing** (1-2 hours) ✅ COMPLETE
+   - Downloaded NYSE dataset from Kaggle using API credentials
+   - Ran preprocessing pipeline to clean and validate data
+   - Filtered to 100 highest-quality stocks (from 499 total)
+   - Generated 86 time snapshots (every ~20 days, 2010-2016)
+   
+2. **Correlation computation and caching** (1-2 hours) ✅ COMPLETE
+   - Created `scripts/prepare_viz_data.py`:
+     - Computes log returns from wide-format price data
+     - Calculates 60-day rolling correlations
+     - Saves correlation matrices to cache (Parquet format)
+   - Fixed data format issues (price column specification)
+   - Fixed cache function signature issues
+   
+3. **Application startup script** (1 hour) ✅ COMPLETE
+   - Created `scripts/run_app_with_data_v2.py`:
+     - Loads cached correlation matrices from disk
+     - Loads securities metadata (sectors, industries)
+     - Initializes temporal cache with pre-computed networks
+     - Starts Dash application with data loaded
+   - Created `START_APP.sh` for easy startup
+   
+4. **UI bug fixes** (3-4 hours) ✅ COMPLETE
+   - Fixed `UnboundLocalError` in time slider (global variable declaration)
+   - Fixed initial network rendering (changed `prevent_initial_call` to `'initial_duplicate'`)
+   - Fixed date picker range restrictions (set `min_date_allowed` and `max_date_allowed`)
+   - Fixed slider initialization (new callback for initial state)
+   - Fixed duplicate callback outputs (removed conflicting outputs)
+   - Fixed network filtering seamless switching:
+     - Filter callbacks now access global correlation matrices
+     - Network state properly preserved between filter method changes
+     - Node attributes accessible to all filter callbacks
 
-2. **Optimize data pipeline** (2-3 hours)
-   - Use more efficient data structures
-   - Vectorize operations
-   - Add caching at all levels
-   - Pre-compute expensive operations
-   - Use Numba/Cython for hotspots if needed
-
-3. **Optimize rendering** (2 hours)
-   - Implement level-of-detail rendering
-   - Lazy-load components
-   - Reduce callback complexity
-   - Use clientside callbacks where possible
-   - Implement debouncing for sliders
-
-4. **Load testing** (1 hour)
-   - Test with maximum network size
-   - Test with rapid interactions
-   - Measure memory usage
-   - Identify breaking points
+**Results**:
+- ✅ **100 stocks** with best data quality
+- ✅ **86 time snapshots** (2010-04-01 to 2016-12-30)
+- ✅ **60-day correlation window** (~3 months)
+- ✅ **10 GICS sectors** with full coverage
+- ✅ **All UI interactions working smoothly**
+- ✅ **Seamless filter method switching**
+- ✅ **Proper date range restrictions**
+- ✅ **Initial network rendering on page load**
 
 **Acceptance Criteria**:
-- [ ] <500ms latency for typical interactions
-- [ ] <3s for expensive operations (layout, community detection)
-- [ ] Memory usage <2GB for typical session
-- [ ] No memory leaks over extended use
+- [✅] App launches with real data
+- [✅] Network displays with nodes and edges initially
+- [✅] Time slider navigates through 86 time points
+- [✅] Date picker restricted to valid data range
+- [✅] Network filtering methods switch seamlessly
+- [✅] All callbacks execute without errors
 
-**Estimated Complexity**: Medium-High (6-7 hours)
+**Estimated Complexity**: Medium-High (6-8 hours)
+**Actual Time**: ~7 hours
 
 ---
 
-#### ⏸️ Visual Polish & UX Improvements
-**Priority**: Medium
-**Status**: Backlog
-**Description**: Enhance visual design and user experience
+#### ✅ Filter Switching Bug Fix
+**Priority**: Critical
+**Status**: COMPLETE
+**Started**: 2025-11-23
+**Completed**: 2025-11-23
+**Description**: Fixed issue where network disappeared when switching filter methods
 
-**Improvements**:
-- Color scheme selection
-- Legend and documentation
-- Responsive layout
-- Loading indicators
-- Error messages
-- Help tooltips
-- Keyboard shortcuts
+**Problem**:
+- When user switched between filter methods, network disappeared
+- User had to adjust time slider to make network reappear
+- Root cause: `_current_timestamp_index` global variable was not updated when user manually moved slider
+- Filter callback relied on this outdated index to retrieve correlation matrix from global state
+
+**Solution**:
+1. **Updated `time_callbacks.py`**:
+   - Added `global _current_timestamp_index` declaration in `update_network_for_timestamp()`
+   - Updates `_current_timestamp_index` whenever slider value changes (not just during animation)
+   
+2. **Updated `filter_callbacks.py`**:
+   - Fixed variable shadowing bug (was overwriting `current_timestamp` parameter with `None`)
+   - Now properly preserves `current_timestamp` State from callback arguments
+   - Uses correct timestamp when storing network state
+
+**Result**:
+- ✅ Filter method switching now works seamlessly without graph disappearing
+- ✅ Global timestamp index stays synchronized with slider position
+- ✅ Filter callbacks can reliably access current correlation matrix
+
+**Estimated Complexity**: Low (30 min)
+**Actual Time**: ~30 min
+
+---
+
+#### ✅ Filter Switching Complete Fix (Including Top-K)
+**Priority**: Critical
+**Status**: COMPLETE
+**Started**: 2025-11-23
+**Completed**: 2025-11-23
+**Description**: Fixed all remaining filter switching issues, including Top-K method
+
+**Problem**:
+- Top-K filter method caused graph to disappear
+- Root cause: Wrong parameter name (`weight_attr` instead of `weight_attribute`)
+- Also: Was using wrong weight attribute and missing ascending parameter
+
+**All Bugs Fixed**:
+1. **MST extraction**: Fixed `weight_attr` → `weight_attribute`, use `"weight"` not `"correlation"`
+2. **PMFG extraction**: Fixed `weight_attr` → `weight_attribute`, use `"weight"` not `"correlation"`
+3. **Top-K filtering**: Fixed `weight_attr` → `weight_attribute`, use `"correlation"` with `ascending=False`
+4. **Base graph construction**: Use `threshold=None` for MST/PMFG/Top-K to get full graph
+5. **Top-K validation**: Added check for None/invalid values with fallback to k=3
+
+**Result**:
+- ✅ Threshold ↔ MST: Works perfectly
+- ✅ Threshold ↔ PMFG: Works perfectly
+- ✅ Threshold ↔ Top-K: Works perfectly
+- ✅ MST ↔ PMFG: Works perfectly
+- ✅ MST ↔ Top-K: Works perfectly
+- ✅ PMFG ↔ Top-K: Works perfectly
+- ✅ All transitions seamless with proper edge counts
+
+**Estimated Complexity**: Low (1 hour)
+**Actual Time**: ~1 hour
+
+---
+
+#### ✅ Node Color Settings Fix
+**Priority**: Medium
+**Status**: COMPLETE
+**Started**: 2025-11-23
+**Completed**: 2025-11-23
+**Description**: Fixed node color selector to provide proper centrality options and implement gradient coloring
+
+**Problem**:
+- Node color selector only had generic "Centrality" option
+- No way to choose specific centrality measures (degree, betweenness, eigenvector)
+- Centrality coloring not implemented - nodes stayed default color
+- Inconsistent with help modal documentation which mentioned specific centrality types
+
+**Solution**:
+1. **Updated `layouts.py`**:
+   - Removed generic "Centrality" option
+   - Added specific options: "Degree", "Betweenness", "Eigenvector"
+   - Changed default from "community" to "sector" for better initial visualization
+   
+2. **Updated `network_view.py`**:
+   - Added `_compute_node_colors()` function to calculate centrality values
+   - Added `_get_gradient_color()` function for viridis-like color mapping
+   - Implemented centrality-based coloring in `apply_visual_encoding()`
+   - Uses purple (low) → teal (mid) → yellow (high) gradient
+   - Stores computed color in node data as "color" attribute
+   - Updated stylesheet to apply data(color) for centrality modes
+   - Updated all docstrings to reflect new options
+
+**Result**:
+- ✅ Node color dropdown shows: Sector, Industry, Community, Degree, Betweenness, Eigenvector
+- ✅ Categorical modes (Sector/Industry/Community) use discrete colors
+- ✅ Centrality modes (Degree/Betweenness/Eigenvector) use gradient coloring
+- ✅ Gradient visualizes influence: dark purple = low, bright yellow = high
+- ✅ Legend automatically updates to show current color scheme
+- ✅ Consistent with help modal documentation
+
+**Estimated Complexity**: Low-Medium (1 hour)
+**Actual Time**: ~1 hour
+
+---
+
+#### ✅ Categorical Color Map Implementation
+**Priority**: Critical
+**Status**: COMPLETE
+**Started**: 2025-11-23
+**Completed**: 2025-11-23
+**Description**: Fixed categorical node coloring (Sector, Industry, Community) to actually show colors
+
+**Problem**:
+- Selecting Sector, Industry, or Community for node colors did nothing
+- All nodes stayed the default gray color
+- Root cause: `generate_stylesheet()` was being called without the `color_map` parameter
+- The stylesheet had selectors like `node[sector='Technology']` but no colors assigned
+
+**Solution**:
+1. **Added `_build_color_map()` helper function** (in both `filter_callbacks.py` and `time_callbacks.py`):
+   - Extracts unique values from graph for the selected attribute
+   - Assigns colorblind-friendly colors from Wong 2011 palette + extensions
+   - Returns dictionary mapping category → hex color
+   - Example: `{"Technology": "#E69F00", "Financials": "#56B4E9", ...}`
+
+2. **Updated 3 locations** where `generate_stylesheet()` is called:
+   - `filter_callbacks.update_network_filtering()` - when building new network
+   - `filter_callbacks.update_visual_encoding()` - when changing visual settings
+   - `time_callbacks.update_network_for_timestamp()` - when navigating time
+   
+3. **Color map built conditionally**:
+   - Only for categorical modes: sector, industry, community
+   - Passed as second parameter to `generate_stylesheet(encoding_params, color_map)`
+   - Stylesheet then creates selectors: `node[sector='value'] { background-color: #color }`
+
+**Color Palette Used** (Colorblind-friendly):
+- Wong 2011 colors: Orange, Sky Blue, Bluish Green, Yellow, Blue, Vermillion, Purple, Gray
+- Extended with: Dark Red, Light Blue, Purple, Teal, Sand, Pink, Green
+- Total: 15 colors that cycle for more categories
+
+**Result**:
+- ✅ Sector coloring works: ~10 distinct colors for 10 GICS sectors
+- ✅ Industry coloring works: 15+ colors for granular industries
+- ✅ Community coloring works: Colors for detected algorithmic clusters
+- ✅ Colors persist across filter method changes
+- ✅ Colors update when changing time slider
+- ✅ Legend shows color mappings correctly
+
+**Estimated Complexity**: Low (30 min)
+**Actual Time**: ~30 min
+
+---
+
+#### ✅ Edge Color Implementation Fix
+**Priority**: Critical
+**Status**: COMPLETE
+**Started**: 2025-11-23
+**Completed**: 2025-11-23
+**Description**: Fixed edge coloring to properly show positive (blue) vs negative (red) correlations
+
+**Problem**:
+- Edge color selector had no effect - all edges stayed the same color
+- Root cause: `apply_visual_encoding()` was not updating edge classes when edge color mode changed
+- Edge classes ("edge-positive", "edge-negative") were only set during initial `graph_to_cytoscape_elements()` call
+- When user changed edge color setting, classes weren't reapplied
+
+**Solution**:
+1. **Updated `apply_visual_encoding()` function**:
+   - Now updates edge classes based on `edge_color_mode` parameter
+   - Applies "edge-positive" class for correlation >= 0
+   - Applies "edge-negative" class for correlation < 0
+   - Applies "edge-strength" class for strength mode
+   
+2. **Improved edge visibility**:
+   - Changed positive color from muted blue (#2E86AB) to bright blue (#2196F3)
+   - Changed negative color from purple (#A23B72) to bright red (#F44336)
+   - Increased edge opacity from 0.6 to 0.75 for better visibility
+   - Changed negative edges from dashed to solid lines (easier to see)
+
+**Color Scheme**:
+- **Positive correlations**: Bright blue #2196F3 (Material Design Blue)
+- **Negative correlations**: Bright red #F44336 (Material Design Red)
+- **Correlation strength**: Blue with variable width (thicker = stronger)
+
+**Result**:
+- ✅ Edge color selector now works properly
+- ✅ Switching between "Correlation Sign" and "Correlation Strength" updates immediately
+- ✅ Positive correlations show as blue edges
+- ✅ Negative correlations show as red edges
+- ✅ Colors are bright and easily distinguishable
+- ✅ Edge legend shows correct colors
+
+**Estimated Complexity**: Low (30 min)
+**Actual Time**: ~30 min
+
+---
+
+#### ✅ Edge Strength Color Gradient
+**Priority**: Medium
+**Status**: COMPLETE
+**Started**: 2025-11-23
+**Completed**: 2025-11-23
+**Description**: Changed "Correlation Strength" mode to use color gradient instead of edge thickness
+
+**User Request**: "Can you make strong/weak correlations different colors instead of thickness?"
+
+**Implementation**:
+1. **Added `_get_edge_strength_color()` function**:
+   - Maps absolute correlation [0, 1] to color gradient
+   - Weak (0.0): Light gray #E0E0E0
+   - Medium (0.5): Medium blue #42A5F5
+   - Strong (1.0): Dark blue #0D47A1
+   - Smooth interpolation between colors
+
+2. **Updated `apply_visual_encoding()`**:
+   - When edge_color_mode is "correlation_strength":
+     - Computes color based on |correlation|
+     - Stores color in edge data as "edge_color" attribute
+     - Sets constant edge width (2px) instead of variable width
+   - When edge_color_mode is "correlation_sign":
+     - Uses blue/red for positive/negative
+     - Constant width (2px)
+
+3. **Updated stylesheet**:
+   - Edge strength mode uses `data(edge_color)` for line color
+   - Removed variable width for correlation strength mode
+   - All edges now consistent 2px width
+
+4. **Updated legend**:
+   - Shows three-color gradient scale
+   - Dark blue = Strong correlations
+   - Medium blue = Medium correlations  
+   - Light gray = Weak correlations
+   - Displays with correlation value ranges
+
+**Result**:
+- ✅ "Correlation Strength" mode now shows color gradient
+- ✅ Strong correlations: Dark blue (highly visible)
+- ✅ Weak correlations: Light gray (fades into background)
+- ✅ Medium correlations: Blue (in between)
+- ✅ All edges same width for cleaner appearance
+- ✅ Easier to identify correlation strength at a glance
+- ✅ Legend accurately reflects the gradient
+
+**Estimated Complexity**: Low (30 min)
+**Actual Time**: ~30 min
+
+---
+
+### Week 6-7: Refinement & User Study
+
+**Sprint Goal**: Polish UI, optimize performance, and prepare for user evaluation
+
+**Current Status**: ✅ Core application complete with real data integration  
+**Next Milestone**: User study completion by Dec 8
+
+**Priority Order**:
+1. 🎯 **CRITICAL**: Legend & Help (Visual Polish items 1-2) - Required before user study
+2. 🎯 **HIGH**: Baseline visualization & study materials - Needed for user study
+3. 🔍 **MEDIUM**: Performance profiling - Ensure smooth experience
+4. 🔧 **LOW**: Keyboard shortcuts & accessibility - Nice to have
+
+**Estimated Total Time**: 33-41 hours (can be parallelized or phased)
+
+**Recommended Approach**:
+- **Phase 1** (8 hours): Legend + Help + Current state display
+- **Phase 2** (5 hours): Baseline tool + Study materials
+- **Phase 3** (3 hours): Pilot test + refinements
+- **Phase 4** (10 hours): Conduct study (8 sessions)
+- **Phase 5** (5 hours): Analyze results
+
+---
+
+#### 🚧 Performance Optimization & Profiling
+**Priority**: High
+**Status**: IN PROGRESS
+**Started**: 2025-11-23
+**Description**: Profile and optimize for target latency <500ms per interaction
+
+**Current State**:
+- App runs with 100 stocks, 86 time points
+- All core features functional (filtering, time navigation, comparisons)
+- Pre-computed network cache provides fast time navigation
+- Need to measure actual performance to identify bottlenecks
+
+**Areas to Optimize**:
+- ✅ Correlation computation (pre-computed and cached)
+- ✅ Network construction (temporal cache working)
+- 🔍 Layout computation (needs profiling)
+- 🔍 Rendering large networks (needs testing with different filters)
+- 🔍 Callback execution (needs measurement)
 
 **Implementation Steps**:
-1. **Implement theming** (1-2 hours)
-   - Create multiple color schemes
-   - Ensure accessibility (colorblind-friendly)
-   - Add theme switcher
-   - Test contrast ratios
+1. **Profile current performance** (1-2 hours) 🔍 IN PROGRESS
+   - Create performance testing notebook
+   - Measure key operations with real data:
+     - Time slider response time
+     - Filter method switching time
+     - Visual encoding updates
+     - Node selection and comparison panel
+     - Network statistics computation
+   - Identify bottlenecks in callbacks
+   - Document baseline performance metrics
 
-2. **Add legends and info** (1 hour)
-   - Create comprehensive legend
-   - Add network statistics display
-   - Add current parameters display
-   - Add help/tutorial modal
+2. **Optimize identified bottlenecks** (2-3 hours)
+   - Based on profiling results, optimize:
+     - Callback data serialization (DataFrame ↔ dict conversions)
+     - Cytoscape element generation
+     - Stylesheet generation
+     - Layout computation caching
+   - Add performance logging to callbacks
+   - Implement debouncing for threshold slider if needed
 
-3. **Improve feedback** (1 hour)
-   - Add loading spinners
-   - Add progress bars for long operations
-   - Add success/error toasts
-   - Improve error messages
+3. **Client-side optimizations** (1-2 hours)
+   - Implement clientside callbacks for:
+     - Visual encoding updates (avoid server round-trip)
+     - Simple UI state changes
+   - Add loading indicators for slow operations
+   - Optimize Cytoscape layout parameters
 
-4. **Add keyboard shortcuts** (1 hour)
-   - Space: Play/pause animation
-   - Arrow keys: Navigate time
-   - Esc: Clear selection
-   - R: Reset view
-   - Document shortcuts
+4. **Load testing with edge cases** (1 hour)
+   - Test with threshold=0 (maximum edges)
+   - Test rapid filter switching
+   - Test animation speed at maximum
+   - Monitor browser memory usage
+   - Document performance characteristics
 
 **Acceptance Criteria**:
-- [ ] UI is visually appealing
-- [ ] All actions have clear feedback
-- [ ] Help is easily accessible
-- [ ] Keyboard shortcuts work correctly
+- [ ] Performance metrics documented in notebook
+- [ ] <500ms latency for time slider navigation (likely already met)
+- [ ] <500ms for filter method switching
+- [ ] <300ms for visual encoding updates
+- [ ] <1s for comparison panel updates
+- [ ] No browser lag during animation
+- [ ] Memory usage stable during extended use
 
-**Estimated Complexity**: Medium (4-5 hours)
+**Estimated Complexity**: Medium (5-6 hours)
+**Current Progress**: 10% (benchmarking started)
+
+---
+
+#### 🔍 Visual Polish & UX Improvements
+**Priority**: Medium
+**Status**: PLANNING
+**Description**: Enhance visual design and user experience for better usability
+
+**Current UX Gaps** (identified from recent work):
+- ❌ No legend explaining node colors, sizes, edge colors
+- ❌ No help/tutorial for first-time users
+- ❌ Loading indicators missing for slow operations
+- ❌ Error messages could be more user-friendly
+- ⚠️ Network statistics bar exists but could show more info
+- ⚠️ No indication of current filter parameters
+- ⚠️ No keyboard shortcuts
+
+**Implementation Steps**:
+1. **Add dynamic legend panel** (2 hours) ✅ COMPLETE
+   - Created `src/visualization/legend_panel.py`:
+     - Dynamic legend component that updates based on current encoding ✅
+     - Node color legend:
+       - Show color scale for community/sector/industry ✅
+       - Display centrality scale if using centrality coloring ✅
+     - Node size legend:
+       - Show size range (market cap, degree, etc.) ✅
+       - Display actual min/max values ✅
+     - Edge color legend:
+       - Positive (blue) vs negative (red) correlations ✅
+       - Correlation strength scale ✅
+   - Created `src/visualization/legend_callbacks.py`:
+     - Callback to update legend based on visual encoding ✅
+     - Extracts color maps from node attributes ✅
+     - Computes value ranges for size encodings ✅
+   - Added to info panel (already existed in layout) ✅
+   - Updates dynamically on encoding changes ✅
+
+2. **Add help modal & tooltips** (2 hours) ✅ COMPLETE
+   - Created `src/visualization/help_modal.py`:
+     - Quick start guide ✅
+     - Filter methods explained (threshold, top-k, MST, PMFG) ✅
+     - Visual encodings guide (node color, size, edge color) ✅
+     - Time controls usage ✅
+     - Example workflows (4 detailed workflows) ✅
+     - Interactions guide ✅
+   - Created `src/visualization/help_callbacks.py`:
+     - Modal toggle callback ✅
+   - Integrated into layout with Help link in header ✅
+   - Tooltip dictionary available (ready for tooltip integration) ⏸️
+
+3. **Improve loading & feedback** (1-2 hours)
+   - Add loading overlays for:
+     - Network updates during filter changes
+     - Comparison panel data loading
+     - Time slider navigation (if >100ms)
+   - Better error messages:
+     - User-friendly text instead of technical errors
+     - Suggestions for fixing common issues
+   - Add toast notifications for:
+     - Data loading complete
+     - Export actions (future)
+     - Settings saved
+
+4. **Add current state display** (1 hour)
+   - Create status bar showing:
+     - Current timestamp and date
+     - Active filter method and parameters
+     - Selected visual encodings
+     - Active sector filters
+   - Add to control panel header
+   - Update dynamically
+
+5. **Keyboard shortcuts** (1-2 hours)
+   - Implement shortcuts:
+     - Space: Play/pause animation
+     - Left/Right arrows: Step backward/forward
+     - Esc: Clear selection and close comparison panel
+     - R: Reset all controls to defaults
+     - H or ?: Open help modal
+   - Create keyboard shortcuts reference (accessible via "K")
+   - Add visual indicators (e.g., show "Space" on play button)
+
+6. **Accessibility improvements** (1 hour)
+   - Ensure colorblind-friendly color schemes
+   - Add ARIA labels to interactive elements
+   - Test keyboard navigation
+   - Ensure sufficient contrast ratios
+   - Test with screen readers (basic)
+
+**Acceptance Criteria**:
+- [ ] Legend updates dynamically based on current encoding
+- [ ] Help modal provides clear guidance for all features
+- [ ] Tooltips on all controls explain their function
+- [ ] Loading indicators show during operations >200ms
+- [ ] Error messages are user-friendly
+- [ ] Keyboard shortcuts work for common actions
+- [ ] Status bar shows current state
+- [ ] UI is accessible (WCAG AA level)
+
+**Estimated Complexity**: Medium (8-10 hours)
+**Priority for User Study**: Legend and Help are CRITICAL before user study
 
 ---
 
 #### ⏸️ User Study Design & Execution
 **Priority**: High
-**Status**: Backlog
+**Status**: PLANNING
 **Description**: Design and conduct user evaluation (N≈6-10 participants)
 
 **Study Design**:
-- **Baseline**: Static heatmap + MST snapshots
-- **Treatment**: Our interactive tool
-- **Tasks**: 
-  1. "Identify a pair of stocks that diverged in correlation during 2008"
-  2. "Find the most central bridge between Technology and Finance sectors"
-  3. "Describe how network structure changed during the financial crisis"
+- **Baseline**: Static heatmap + MST snapshots (Plotly/Matplotlib in Jupyter)
+- **Treatment**: Our interactive tool (Stock Correlation Network Visualizer)
+- **Within-subjects design**: Each participant uses both tools (counterbalanced order)
+- **Data**: 2010-2016 NYSE data (already loaded in app)
+
+**Tasks** (adapted to available data):
+1. **Correlation Discovery** (Easy):
+   - "Find two stocks in the Technology sector that had strong positive correlation in 2010 but weak correlation in 2016"
+   - Tests: Time navigation, sector filtering, node inspection
+   
+2. **Structural Analysis** (Medium):
+   - "Identify the most central stock (hub) that bridges multiple sectors in mid-2013"
+   - Tests: Centrality understanding, cross-sector connections, MST/PMFG usage
+   
+3. **Temporal Pattern** (Hard):
+   - "Describe how the network structure changed from 2014 to 2015 (before/after oil price collapse). Which sectors became more/less connected?"
+   - Tests: Animation, filter comparison, temporal reasoning
+   
+4. **Community Detection** (Medium):
+   - "Do the detected communities align with GICS sectors? Find an example where a stock belongs to a different community than its sector."
+   - Tests: Community detection, sector comparison, anomaly identification
 
 **Metrics**:
-- Time to complete task
-- Accuracy of response
-- User satisfaction (Likert scale)
-- Qualitative feedback
+- **Quantitative**:
+  - Task completion time (seconds)
+  - Task accuracy (0-5 scale, rubric-based)
+  - Number of interactions (clicks, filter changes)
+  - Tool preference (baseline vs treatment)
+- **Qualitative**:
+  - User satisfaction (5-point Likert, 5 questions)
+  - Perceived ease of use (System Usability Scale - 10 questions)
+  - Think-aloud observations
+  - Open-ended feedback
 
 **Implementation Steps**:
-1. **Create study materials** (2 hours)
-   - Prepare baseline visualization (Jupyter notebook with static plots)
-   - Prepare task descriptions
-   - Create task instructions
-   - Design survey questions
-   - Create consent form
+1. **Create baseline visualization** (3-4 hours) 🎯 HIGH PRIORITY
+   - Create `notebooks/user_study_baseline.ipynb`:
+     - Load same 100 stocks, 86 time points
+     - Generate static correlation heatmaps (Plotly)
+     - Generate MST snapshots for selected time points (NetworkX + Matplotlib)
+     - Make it self-contained and easy to navigate
+     - Add markdown cells with instructions
+   - Export as HTML for participants without Jupyter
 
-2. **Implement logging** (1-2 hours)
-   - Create `src/utils/logger.py`:
-     - Log user interactions
-     - Log task start/end times
-     - Log task completion
-     - Export logs for analysis
+2. **Create study materials** (2-3 hours)
+   - Create `docs/user_study/`:
+     - `consent_form.md`: IRB-style consent (if needed)
+     - `participant_guide.md`: Overview of study procedure
+     - `task_instructions.md`: Detailed task descriptions with examples
+     - `baseline_tutorial.md`: How to use baseline tool
+     - `treatment_tutorial.md`: How to use interactive tool
+     - `survey_questions.md`: Post-task survey
+     - `scoring_rubric.md`: Accuracy scoring guidelines
+   - Create Google Form or survey for data collection
 
-3. **Recruit participants** (1 hour)
-   - Target: 6-10 participants with finance/data background
-   - Schedule sessions
-   - Prepare incentives if applicable
+3. **Implement interaction logging** (2-3 hours)
+   - Create `src/utils/interaction_logger.py`:
+     - Log all user interactions to file:
+       - Timestamp, action type, component ID, value
+       - Network state (filter method, encoding, timestamp)
+     - Log task events:
+       - Task start/end times
+       - Task completion markers
+       - Participant ID (anonymous)
+     - Export to JSON for analysis
+   - Add logging calls to all callbacks
+   - Add session ID to URL parameter
+   - Create log viewer script for analysis
 
-4. **Conduct study** (6-10 hours)
-   - Run sessions (30-45 min each)
-   - Observe and take notes
-   - Collect feedback
-   - Address technical issues
+4. **Create analysis infrastructure** (1-2 hours)
+   - Create `notebooks/user_study_analysis.ipynb`:
+     - Load interaction logs
+     - Compute completion times
+     - Score accuracy based on rubric
+     - Statistical tests (paired t-test, Wilcoxon)
+     - Visualizations (box plots, scatter plots)
+     - Thematic coding template for qualitative feedback
 
-5. **Analyze results** (2-3 hours)
-   - Statistical analysis of completion times
-   - Accuracy scoring
-   - Thematic analysis of qualitative feedback
-   - Create visualizations of results
-   - Document findings
+5. **Pilot test** (2 hours)
+   - Run 2 pilot sessions with colleagues
+   - Identify confusing instructions
+   - Estimate realistic time per task
+   - Fix technical issues
+   - Refine tasks and materials
+
+6. **Recruit participants** (1-2 hours)
+   - Target: 8-10 participants (allows for dropouts)
+   - Criteria: 
+     - Familiar with stock markets OR data visualization
+     - No prior experience with this specific tool
+   - Recruitment channels:
+     - Course announcement
+     - LinkedIn/Twitter
+     - University mailing lists
+   - Schedule 45-60 min sessions
+   - Prepare incentives ($15-20 gift cards or course credit)
+
+7. **Conduct study** (8-12 hours)
+   - Run 8-10 sessions (60 min each):
+     - Introduction (5 min)
+     - Baseline tool training (5 min)
+     - Baseline tasks (15 min)
+     - Treatment tool training (5 min)
+     - Treatment tasks (15 min)
+     - Survey (5 min)
+     - Debriefing (5 min)
+   - Take detailed observation notes
+   - Record sessions (with consent) for analysis
+   - Export logs after each session
+
+8. **Analyze results** (4-5 hours)
+   - Process interaction logs
+   - Score task responses using rubric (blind to condition)
+   - Statistical analysis:
+     - Paired t-test for completion times
+     - Wilcoxon test for accuracy scores
+     - Effect sizes (Cohen's d)
+   - Qualitative analysis:
+     - Thematic coding of open-ended responses
+     - Identify common usability issues
+   - Create result visualizations
+   - Document findings in results section
 
 **Acceptance Criteria**:
-- [ ] N≥6 participants complete study
+- [ ] N≥8 participants complete study (allows for 1-2 unusable sessions)
 - [ ] All metrics collected successfully
-- [ ] Results show statistically significant improvement OR rich qualitative insights
-- [ ] Findings documented for final report
+- [ ] Statistical analysis shows significant difference OR effect size >0.5 OR rich qualitative insights
+- [ ] Findings documented with visualizations
+- [ ] Results section ready for final report
 
-**Estimated Complexity**: High (12-15 hours)
+**Estimated Complexity**: High (20-25 hours)
+**Dependencies**: MUST complete Visual Polish (legend + help) before user study
+**Timeline**: Pilot by Nov 25, recruit by Nov 26, conduct Nov 27-Dec 5, analyze by Dec 8
+
+**Risks & Mitigations**:
+- **Risk**: Low recruitment → **Mitigation**: Start recruiting early, offer incentives
+- **Risk**: Technical issues during sessions → **Mitigation**: Pilot test thoroughly, have backup plan
+- **Risk**: Baseline too weak (unfair comparison) → **Mitigation**: Make baseline reasonably functional, not deliberately bad
 
 ---
 

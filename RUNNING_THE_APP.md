@@ -23,6 +23,24 @@ lsof -ti:8050 | xargs kill -9
 
 ## Features
 
+### 📚 Help System
+- Click **"Help"** in the header to open the comprehensive help modal
+- Includes:
+  - Quick start guide
+  - Detailed filter methods explanations
+  - Visual encodings reference
+  - Time controls guide
+  - Interaction instructions
+  - 4 example workflows for different analysis tasks
+
+### 🎨 Dynamic Legend
+- **Automatically updates** based on current visual encoding settings
+- Shows:
+  - Node color meanings (sectors, communities, centrality scales)
+  - Node size scale with min/max values
+  - Edge color guide (positive/negative, strength)
+- Located in the info panel on the right
+
 ### Network Filtering Methods
 - **Threshold**: Show edges where |correlation| > threshold
 - **Top-K**: Show K strongest connections per node
@@ -79,4 +97,5 @@ tail -f /tmp/viz_seamless.log
 ---
 
 **Enjoy exploring stock correlations!** 📊
+
 

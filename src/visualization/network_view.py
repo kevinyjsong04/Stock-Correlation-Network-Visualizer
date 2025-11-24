@@ -24,7 +24,7 @@ def graph_to_cytoscape_elements(
     Args:
         G: NetworkX graph with node and edge attributes
         visual_encoding: Optional dict with encoding parameters
-            - node_color: 'sector', 'industry', 'community', 'centrality'
+            - node_color: 'sector', 'industry', 'community', 'degree', 'betweenness', 'eigenvector'
             - node_size: 'market_cap', 'degree', 'betweenness', 'eigenvector', 'constant'
             - edge_color: 'correlation_sign', 'correlation_strength'
             - edge_width_scale: float for scaling edge widths
@@ -143,7 +143,7 @@ def apply_visual_encoding(
     Args:
         elements: List of Cytoscape elements
         encoding_params: Dict with encoding parameters:
-            - node_color: 'sector', 'industry', 'community', 'centrality'
+            - node_color: 'sector', 'industry', 'community', 'degree', 'betweenness', 'eigenvector'
             - node_size: 'market_cap', 'degree', 'betweenness', 'eigenvector', 'constant'
             - edge_color: 'correlation_sign', 'correlation_strength'
             - node_size_range: [min, max] in pixels
@@ -163,6 +163,24 @@ def apply_visual_encoding(
     nodes = [e for e in elements if "source" not in e.get("data", {})]
     edges = [e for e in elements if "source" in e.get("data", {})]
     
+    # Compute node colors if using centrality
+    if node_color_mode in ["degree", "betweenness", "eigenvector"] and G is not None:
+        color_values = _compute_node_colors(G, node_color_mode, nodes)
+        if color_values:
+            min_val, max_val = min(color_values.values()), max(color_values.values())
+            val_range = max_val - min_val if max_val > min_val else 1
+            
+            for node in nodes:
+                node_id = node["data"]["id"]
+                if node_id in color_values:
+                    # Normalize to [0, 1]
+                    normalized = (color_values[node_id] - min_val) / val_range
+                    # Store normalized value for color mapping
+                    node["data"]["centrality_value"] = normalized
+                    # Map to color using viridis-like color scale
+                    color = _get_gradient_color(normalized)
+                    node["data"]["color"] = color
+    
     # Compute node sizes if needed
     if node_size_mode != "constant" and G is not None:
         size_values = _compute_node_sizes(G, node_size_mode, nodes)
@@ -178,12 +196,31 @@ def apply_visual_encoding(
                     size = node_size_range[0] + normalized * (node_size_range[1] - node_size_range[0])
                     node["data"]["size"] = size
     
-    # Compute edge widths
+    # Compute edge widths and apply edge color/classes
     for edge in edges:
         edge_data = edge.get("data", {})
         if "correlation" in edge_data:
-            corr_abs = abs(edge_data["correlation"])
-            edge["data"]["width"] = corr_abs * edge_width_scale
+            corr = edge_data["correlation"]
+            corr_abs = abs(corr)
+            
+            # Update edge classes and properties based on edge color mode
+            classes = []
+            if edge_color_mode == "correlation_sign":
+                # Color by positive/negative
+                classes.append("edge-positive" if corr >= 0 else "edge-negative")
+                edge["data"]["width"] = 2  # Constant width
+            elif edge_color_mode == "correlation_strength":
+                # Color by strength (use gradient from weak to strong)
+                classes.append("edge-strength")
+                edge["data"]["width"] = 2  # Constant width
+                # Map correlation strength to color
+                # Weak (near 0): Light gray #CCCCCC
+                # Strong (near 1): Dark blue #0D47A1
+                color = _get_edge_strength_color(corr_abs)
+                edge["data"]["edge_color"] = color
+            
+            if classes:
+                edge["classes"] = " ".join(classes)
     
     return elements
 
@@ -230,6 +267,125 @@ def _compute_node_sizes(
     return size_values
 
 
+def _compute_node_colors(
+    G: nx.Graph,
+    color_mode: str,
+    node_elements: List[Dict[str, Any]],
+) -> Dict[str, float]:
+    """Compute node color values based on centrality.
+    
+    Args:
+        G: NetworkX graph
+        color_mode: 'degree', 'betweenness', or 'eigenvector'
+        node_elements: List of node elements
+    
+    Returns:
+        Dict mapping node_id to centrality value
+    """
+    from src.analytics.centrality import (
+        compute_degree_centrality,
+        compute_betweenness_centrality,
+        compute_eigenvector_centrality,
+    )
+    
+    color_values = {}
+    
+    if color_mode == "degree":
+        centrality = compute_degree_centrality(G, normalized=True)
+        for node_id, value in centrality.items():
+            color_values[str(node_id)] = float(value)
+    
+    elif color_mode == "betweenness":
+        centrality = compute_betweenness_centrality(G, normalized=True)
+        for node_id, value in centrality.items():
+            color_values[str(node_id)] = float(value)
+    
+    elif color_mode == "eigenvector":
+        try:
+            centrality = compute_eigenvector_centrality(G, max_iter=100)
+            for node_id, value in centrality.items():
+                color_values[str(node_id)] = float(value)
+        except:
+            # If eigenvector fails (e.g., disconnected graph), fall back to degree
+            centrality = compute_degree_centrality(G, normalized=True)
+            for node_id, value in centrality.items():
+                color_values[str(node_id)] = float(value)
+    
+    return color_values
+
+
+def _get_gradient_color(normalized_value: float) -> str:
+    """Get a color from a gradient based on normalized value [0, 1].
+    
+    Uses a viridis-like color scale from purple (low) to yellow (high).
+    
+    Args:
+        normalized_value: Value between 0 and 1
+    
+    Returns:
+        Hex color string
+    """
+    # Clamp value to [0, 1]
+    value = max(0.0, min(1.0, normalized_value))
+    
+    # Simple viridis-inspired gradient
+    # Low (0.0): Purple #440154
+    # Mid (0.5): Teal #21908C
+    # High (1.0): Yellow #FDE724
+    
+    if value < 0.5:
+        # Interpolate from purple to teal
+        t = value * 2  # Scale to [0, 1]
+        r = int(0x44 + (0x21 - 0x44) * t)
+        g = int(0x01 + (0x90 - 0x01) * t)
+        b = int(0x54 + (0x8C - 0x54) * t)
+    else:
+        # Interpolate from teal to yellow
+        t = (value - 0.5) * 2  # Scale to [0, 1]
+        r = int(0x21 + (0xFD - 0x21) * t)
+        g = int(0x90 + (0xE7 - 0x90) * t)
+        b = int(0x8C + (0x24 - 0x8C) * t)
+    
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _get_edge_strength_color(correlation_abs: float) -> str:
+    """Get edge color based on correlation strength.
+    
+    Maps absolute correlation value to a color gradient:
+    - Weak (near 0): Light gray
+    - Strong (near 1): Dark blue
+    
+    Args:
+        correlation_abs: Absolute correlation value [0, 1]
+    
+    Returns:
+        Hex color string
+    """
+    # Clamp to [0, 1]
+    value = max(0.0, min(1.0, correlation_abs))
+    
+    # Gradient from light gray to dark blue
+    # Weak (0.0): Light gray #E0E0E0
+    # Medium (0.5): Medium blue #42A5F5
+    # Strong (1.0): Dark blue #0D47A1
+    
+    if value < 0.5:
+        # Interpolate from light gray to medium blue
+        t = value * 2  # Scale to [0, 1]
+        r = int(0xE0 + (0x42 - 0xE0) * t)
+        g = int(0xE0 + (0xA5 - 0xE0) * t)
+        b = int(0xE0 + (0xF5 - 0xE0) * t)
+    else:
+        # Interpolate from medium blue to dark blue
+        t = (value - 0.5) * 2  # Scale to [0, 1]
+        r = int(0x42 + (0x0D - 0x42) * t)
+        g = int(0xA5 + (0x47 - 0xA5) * t)
+        b = int(0xF5 + (0xA1 - 0xF5) * t)
+    
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
 def generate_stylesheet(
     encoding_params: Dict[str, Any],
     color_map: Optional[Dict[str, str]] = None,
@@ -238,7 +394,7 @@ def generate_stylesheet(
     
     Args:
         encoding_params: Dict with encoding parameters:
-            - node_color: 'sector', 'industry', 'community', 'centrality'
+            - node_color: 'sector', 'industry', 'community', 'degree', 'betweenness', 'eigenvector'
             - node_size: 'market_cap', 'degree', 'betweenness', 'eigenvector', 'constant'
             - edge_color: 'correlation_sign', 'correlation_strength'
             - colors: Dict with color definitions
@@ -252,8 +408,8 @@ def generate_stylesheet(
     
     # Get color settings
     colors = encoding_params.get("colors", {})
-    positive_color = colors.get("positive_correlation", "#2E86AB")
-    negative_color = colors.get("negative_correlation", "#A23B72")
+    positive_color = colors.get("positive_correlation", "#2196F3")  # Bright blue
+    negative_color = colors.get("negative_correlation", "#F44336")  # Bright red
     default_node_color = colors.get("node_default", "#C8C8C8")
     
     node_color_mode = encoding_params.get("node_color", "community")
@@ -289,18 +445,21 @@ def generate_stylesheet(
                     "selector": f"node[{node_color_mode}='{value}']",
                     "style": {"background-color": color}
                 })
-    elif node_color_mode == "centrality":
+    elif node_color_mode in ["degree", "betweenness", "eigenvector"]:
         # Use gradient based on centrality value
-        # For now, use default - can be enhanced with gradient
-        pass
+        # Color is computed and stored in data(color) by apply_visual_encoding
+        stylesheet.append({
+            "selector": "node[color]",
+            "style": {"background-color": "data(color)"}
+        })
     
     # Edge base style
     edge_style = {
         "selector": "edge",
         "style": {
-            "width": "data(width)" if edge_color_mode == "correlation_strength" else "2px",
+            "width": "data(width)",
             "line-color": positive_color,
-            "opacity": 0.6,
+            "opacity": 0.75,  # Increased for better visibility
             "curve-style": "bezier",
         }
     }
@@ -319,15 +478,16 @@ def generate_stylesheet(
             "selector": ".edge-negative",
             "style": {
                 "line-color": negative_color,
-                "line-style": "dashed",
+                "line-style": "solid",  # Changed from dashed for better visibility
             }
         })
     elif edge_color_mode == "correlation_strength":
-        # Width already set in base style
+        # Use gradient color based on correlation strength
+        # Color is stored in data(edge_color) attribute
         stylesheet.append({
             "selector": ".edge-strength",
             "style": {
-                "line-color": positive_color,
+                "line-color": "data(edge_color)",
             }
         })
     

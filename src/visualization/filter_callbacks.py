@@ -28,6 +28,51 @@ from src.visualization import time_callbacks
 logger = get_logger(name="visualization.filter_callbacks")
 
 
+def _build_color_map(G: nx.Graph, color_mode: str) -> Dict[str, str]:
+    """Build color map for categorical node color encodings.
+    
+    Args:
+        G: NetworkX graph with node attributes
+        color_mode: 'sector', 'industry', or 'community'
+        
+    Returns:
+        Dictionary mapping category values to hex colors
+    """
+    # Colorblind-friendly palette (Wong 2011 + extended)
+    colors = [
+        '#E69F00',  # Orange
+        '#56B4E9',  # Sky Blue
+        '#009E73',  # Bluish Green
+        '#F0E442',  # Yellow
+        '#0072B2',  # Blue
+        '#D55E00',  # Vermillion
+        '#CC79A7',  # Reddish Purple
+        '#999999',  # Gray
+        '#661100',  # Dark Red
+        '#6699CC',  # Light Blue
+        '#882255',  # Purple
+        '#44AA99',  # Teal
+        '#DDCC77',  # Sand
+        '#AA4499',  # Pink
+        '#117733',  # Green
+    ]
+    
+    # Extract unique values for the color mode
+    unique_values = set()
+    for node_id, node_data in G.nodes(data=True):
+        if color_mode in node_data and node_data[color_mode] is not None:
+            unique_values.add(str(node_data[color_mode]))
+    
+    # Create color mapping
+    color_map = {}
+    sorted_values = sorted(unique_values)
+    for i, value in enumerate(sorted_values):
+        color_map[value] = colors[i % len(colors)]
+    
+    logger.debug(f"Built color map for {color_mode}: {len(color_map)} categories")
+    return color_map
+
+
 def register_filter_callbacks(app) -> None:
     """Register all filter and control panel callbacks.
     
@@ -123,12 +168,13 @@ def register_filter_callbacks(app) -> None:
         
         # Get correlation matrix from network_state, app_state, or global state
         corr_matrix = None
-        current_timestamp = None
+        timestamp_str = current_timestamp  # Don't overwrite the passed timestamp
         
         # Try network_state first
         if network_state and "correlation_matrix" in network_state:
             corr_data = network_state.get("correlation_matrix")
-            current_timestamp = network_state.get("timestamp")
+            if network_state.get("timestamp"):
+                timestamp_str = network_state.get("timestamp")
             if isinstance(corr_data, pd.DataFrame):
                 corr_matrix = corr_data
             elif isinstance(corr_data, dict):
@@ -158,7 +204,7 @@ def register_filter_callbacks(app) -> None:
                         if 0 <= idx < len(time_callbacks._available_timestamps):
                             timestamp = time_callbacks._available_timestamps[idx]
                             corr_matrix = time_callbacks._correlation_matrices.get(timestamp)
-                            current_timestamp = timestamp.isoformat()
+                            timestamp_str = timestamp.isoformat()
                             logger.info(f"Retrieved correlation matrix from global state for timestamp {timestamp}")
         
         if corr_matrix is None or corr_matrix.empty:
@@ -203,23 +249,43 @@ def register_filter_callbacks(app) -> None:
         elif filter_method == "top_k":
             filter_params["top_k"] = top_k
         
+        # Determine threshold for base graph construction
+        # For MST/PMFG, we need the full graph (threshold=None)
+        # For threshold method, use specified threshold
+        # For top-k, start with full graph then filter
+        if filter_method in ["mst", "pmfg", "top_k"]:
+            base_threshold = None  # Get full graph
+        else:
+            base_threshold = filter_params.get("threshold", 0.5)
+        
         # Construct base network
         try:
+            logger.info(f"Building network with filter_method={filter_method}, base_threshold={base_threshold}")
             G = correlation_to_graph(
                 corr_matrix,
-                threshold=filter_params.get("threshold", 0.0),
+                threshold=base_threshold,
                 node_attributes=node_attributes,
             )
+            logger.info(f"Base graph created: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
             
             # Apply top-k filtering if needed
-            if filter_method == "top_k" and top_k:
-                G = filter_top_k_per_node(G, k=top_k, weight_attr="correlation")
+            if filter_method == "top_k":
+                if top_k is None or top_k < 1:
+                    logger.warning(f"Invalid top_k value: {top_k}, using default k=3")
+                    top_k = 3
+                logger.info(f"Applying top-k filtering (k={top_k})")
+                G = filter_top_k_per_node(G, k=top_k, weight_attribute="correlation", ascending=False)
+                logger.info(f"After top-k: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
             
             # Apply backbone extraction if needed
             if filter_method == "mst":
-                G = extract_mst(G, weight_attr="correlation")
+                logger.info("Extracting MST...")
+                G = extract_mst(G, weight_attribute="weight")  # Use 'weight' which has distance transform
+                logger.info(f"After MST: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
             elif filter_method == "pmfg":
-                G = extract_pmfg(G, weight_attr="correlation")
+                logger.info("Extracting PMFG...")
+                G = extract_pmfg(G, weight_attribute="weight")  # Use 'weight' which has distance transform
+                logger.info(f"After PMFG: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
             
             # Apply backbone overlays if requested
             if backbone_overlay:
@@ -228,17 +294,17 @@ def register_filter_callbacks(app) -> None:
                 
                 if "mst" in backbone_overlay:
                     try:
-                        mst_G = extract_mst(base_G, weight_attr="correlation")
+                        mst_G = extract_mst(base_G, weight_attribute="weight")
                         overlay_edges.update(mst_G.edges())
                     except Exception as e:
-                        logger.warning(f"Could not extract MST: {e}")
+                        logger.warning(f"Could not extract MST overlay: {e}")
                 
                 if "pmfg" in backbone_overlay:
                     try:
-                        pmfg_G = extract_pmfg(base_G, weight_attr="correlation")
+                        pmfg_G = extract_pmfg(base_G, weight_attribute="weight")
                         overlay_edges.update(pmfg_G.edges())
                     except Exception as e:
-                        logger.warning(f"Could not extract PMFG: {e}")
+                        logger.warning(f"Could not extract PMFG overlay: {e}")
                 
                 # Mark overlay edges
                 for u, v in G.edges():
@@ -272,8 +338,13 @@ def register_filter_callbacks(app) -> None:
             elements = graph_to_cytoscape_elements(G, encoding_params)
             elements = apply_visual_encoding(elements, encoding_params, G)
             
+            # Build color map for categorical encodings
+            color_map = None
+            if node_color in ["sector", "industry", "community"]:
+                color_map = _build_color_map(G, node_color)
+            
             # Generate stylesheet
-            stylesheet = generate_stylesheet(encoding_params)
+            stylesheet = generate_stylesheet(encoding_params, color_map)
             
             # Update network state
             updated_state = {
@@ -283,7 +354,7 @@ def register_filter_callbacks(app) -> None:
                 "filter_params": filter_params,
                 "node_count": G.number_of_nodes(),
                 "edge_count": G.number_of_edges(),
-                "timestamp": current_timestamp,
+                "timestamp": timestamp_str,
             }
             
             logger.info(
@@ -294,7 +365,7 @@ def register_filter_callbacks(app) -> None:
             return elements, stylesheet, updated_state
             
         except Exception as e:
-            logger.error(f"Error updating network: {e}")
+            logger.error(f"Error updating network filtering: {e}", exc_info=True)
             return [], [], {}
     
     # Update visual encoding only (without rebuilding network)
@@ -366,8 +437,13 @@ def register_filter_callbacks(app) -> None:
         elements = graph_to_cytoscape_elements(G, encoding_params)
         elements = apply_visual_encoding(elements, encoding_params, G)
         
+        # Build color map for categorical encodings
+        color_map = None
+        if node_color in ["sector", "industry", "community"]:
+            color_map = _build_color_map(G, node_color)
+        
         # Generate new stylesheet
-        stylesheet = generate_stylesheet(encoding_params)
+        stylesheet = generate_stylesheet(encoding_params, color_map)
         
         logger.debug(f"Updated visual encoding: color={node_color}, size={node_size}, edge={edge_color}")
         
