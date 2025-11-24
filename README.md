@@ -2,7 +2,7 @@
 
 Interactive visualization tool for exploring temporal relationships in stock market networks.
 
-DESCRIPTION
+## DESCRIPTION
 
 The Stock Correlation Network Visualizer is an interactive tool that allows users to explore how relationships between stocks evolve over time based on their price correlations. Using historical NYSE data, it computes rolling correlations and visualizes them as dynamic networks where stocks are nodes and correlations are edges. Key features include time navigation, network filtering (threshold, top-k, MST, PMFG), community detection, and a comparison panel for selected stocks.
 
