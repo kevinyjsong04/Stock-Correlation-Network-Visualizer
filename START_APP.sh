@@ -24,5 +24,5 @@ sleep 1
 
 echo " Starting visualization server..."
 echo ""
-python3 scripts/run_app_with_data_v2.py
+python3 scripts/run_app_with_data.py
 

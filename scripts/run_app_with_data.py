@@ -28,14 +28,51 @@ securities = pd.read_csv(securities_file)
 print(f"\n Loaded securities metadata: {len(securities)} companies")
 print(f" Sectors: {securities['GICS Sector'].nunique()}")
 
+print("\n Loading correlation matrices...")
+from src.utils.cache import CacheManager
+
+cache_manager = CacheManager(cache_dir=Path("data/cache"))
+correlations = cache_manager.load_rolling_correlation(
+ cache_name='viz_rolling_correlation'
+)
+
+if correlations is None:
+ print("[ERROR] Error: Could not load correlation matrices from cache!")
+ exit(1)
+
+print(f" Loaded {len(correlations)} correlation matrices")
+
 print("\n" + "=" * 70)
-print("LAUNCHING VISUALIZATION APP")
+print("INITIALIZING VISUALIZATION APP WITH DATA")
 print("=" * 70)
-print("\n Starting server...")
+
+from src.visualization.app import create_app
+from src.visualization.time_callbacks import initialize_temporal_cache
+
+app = create_app()
+
+print("\n Initializing temporal cache...")
+node_attributes = securities.rename(columns={
+ 'Ticker symbol': 'symbol',
+ 'GICS Sector': 'sector',
+ 'GICS Sub Industry': 'industry'
+}).set_index('symbol')
+
+initialize_temporal_cache(
+ correlation_matrices=correlations,
+ filter_method='threshold',
+ filter_params={'threshold': 0.5},
+ node_attributes=node_attributes
+)
+
+print(" Temporal cache initialized")
+
+print("\n" + "=" * 70)
+print("STARTING SERVER")
+print("=" * 70)
+print("\n Server starting...")
 print(" Open your browser to: http://127.0.0.1:8050")
 print(" Press Ctrl+C to stop the server")
 print()
 
-from src.visualization.app import run_server
-
-run_server(host="127.0.0.1", port=8050, debug=True)
+app.run(host="127.0.0.1", port=8050, debug=True)

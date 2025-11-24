@@ -75,7 +75,7 @@ Using the start script:
 
 Or manually:
 ```bash
-python3 scripts/run_app_with_data_v2.py
+python3 scripts/run_app_with_data.py
 ```
 
 Open your browser and navigate to: http://127.0.0.1:8050
@@ -194,7 +194,7 @@ Stock-Correlation-Network-Visualizer/
 conda activate stock-correlation-viz
 
 # Run the application
-python3 scripts/run_app_with_data_v2.py
+python3 scripts/run_app_with_data.py
 
 # Run tests
 pytest tests/
