@@ -181,8 +181,12 @@ def apply_visual_encoding(
                     color = _get_gradient_color(normalized)
                     node["data"]["color"] = color
     
-    # Compute node sizes if needed
-    if node_size_mode != "constant" and G is not None:
+    # Compute node sizes
+    if node_size_mode == "constant":
+        # Set all nodes to a constant size
+        for node in nodes:
+            node["data"]["size"] = 20  # Default constant size
+    elif G is not None:
         size_values = _compute_node_sizes(G, node_size_mode, nodes)
         if size_values:
             min_size, max_size = min(size_values.values()), max(size_values.values())
@@ -195,6 +199,13 @@ def apply_visual_encoding(
                     normalized = (size_values[node_id] - min_size) / size_range
                     size = node_size_range[0] + normalized * (node_size_range[1] - node_size_range[0])
                     node["data"]["size"] = size
+                else:
+                    # Node not in size_values, use default
+                    node["data"]["size"] = node_size_range[0]
+        else:
+            # No size values computed, use default for all nodes
+            for node in nodes:
+                node["data"]["size"] = node_size_range[0]
     
     # Compute edge widths and apply edge color/classes
     for edge in edges:
@@ -255,14 +266,37 @@ def _compute_node_sizes(
         for node_element in node_elements:
             node_id = node_element["data"]["id"]
             node_data = G.nodes.get(node_id, {})
-            if "market_cap" in node_data:
-                size_values[node_id] = float(node_data["market_cap"])
+            if "market_cap" in node_data and node_data["market_cap"] is not None:
+                try:
+                    size_values[node_id] = float(node_data["market_cap"])
+                except (ValueError, TypeError):
+                    # Invalid market_cap value, skip this node
+                    pass
+        
+        # If no market_cap values found, fall back to degree
+        if not size_values:
+            for node_id in G.nodes():
+                size_values[str(node_id)] = float(G.degree(node_id))
     
     elif size_mode in ["betweenness", "eigenvector"]:
-        # These require centrality computation
-        # For now, return empty dict - will be computed separately if needed
-        # This can be optimized by computing once and caching
-        pass
+        # Compute centrality for node sizing
+        from src.analytics.centrality import (
+            compute_betweenness_centrality,
+            compute_eigenvector_centrality,
+        )
+        
+        try:
+            if size_mode == "betweenness":
+                centrality = compute_betweenness_centrality(G, normalized=True)
+            elif size_mode == "eigenvector":
+                centrality = compute_eigenvector_centrality(G, max_iter=100)
+            
+            for node_id, value in centrality.items():
+                size_values[str(node_id)] = float(value)
+        except Exception as e:
+            # If centrality computation fails, fall back to degree
+            for node_id in G.nodes():
+                size_values[str(node_id)] = float(G.degree(node_id))
     
     return size_values
 
@@ -421,8 +455,8 @@ def generate_stylesheet(
         "selector": "node",
         "style": {
             "label": "data(label)",
-            "width": "data(size)" if node_size_mode != "constant" else "20px",
-            "height": "data(size)" if node_size_mode != "constant" else "20px",
+            "width": "data(size)",  # Always use data(size) since we always set it
+            "height": "data(size)",  # Always use data(size) since we always set it
             "background-color": default_node_color,
             "border-width": 2,
             "border-color": "#333",
@@ -549,14 +583,23 @@ def compute_layout(
     }
     
     if algorithm == "cose":
-        # Force-directed layout
+        # Force-directed layout with improved defaults to prevent overlaps
         base_layout.update({
-            "gravity": layout_params.get("gravity", 1),
-            "edgeElasticity": layout_params.get("edge_elasticity", 100),
-            "nodeRepulsion": layout_params.get("node_repulsion", 10000),
-            "idealEdgeLength": layout_params.get("ideal_edge_length", 100),
+            "gravity": layout_params.get("gravity", 0.5),  # Reduced for more spread
+            "edgeElasticity": layout_params.get("edge_elasticity", 150),  # More flexible
+            "nodeRepulsion": layout_params.get("node_repulsion", 20000),  # Doubled to prevent overlaps
+            "idealEdgeLength": layout_params.get("ideal_edge_length", 150),  # Increased spacing
             "animate": layout_params.get("animate", True),
-            "animationDuration": layout_params.get("animation_duration", 1000),
+            "animationDuration": layout_params.get("animation_duration", 800),  # Slightly faster
+            "animationEasing": "ease-out",  # Smooth easing function
+            "fit": True,  # Fit graph to viewport
+            "padding": 50,  # Add padding
+            "randomize": False,  # Don't randomize positions
+            "numIter": 1000,  # More iterations for stability
+            "coolingFactor": 0.95,  # Slower cooling
+            "initialTemp": 200,  # Higher initial temperature
+            "minTemp": 1.0,  # Lower minimum temperature
+            "componentSpacing": 100,  # Space between disconnected components
         })
     
     elif algorithm == "cola":

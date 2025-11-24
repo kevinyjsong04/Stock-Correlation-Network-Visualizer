@@ -248,6 +248,7 @@ def register_time_callbacks(app) -> None:
             "timestamp": timestamp.isoformat(),
             "node_count": G.number_of_nodes(),
             "edge_count": G.number_of_edges(),
+            "color_map": color_map,  # Store color map for legend
         }
         
         logger.debug(f"Updated network for timestamp {timestamp}")
@@ -285,15 +286,25 @@ def register_time_callbacks(app) -> None:
         
         n_timestamps = len(filtered_timestamps)
         
-        # Create marks for slider (show first, middle, last)
+        # Create marks for slider (show only 5 marks to avoid overlap)
         marks = {}
+        
+        # Always show first and last
         if n_timestamps > 0:
-            marks[0] = filtered_timestamps[0].strftime("%Y-%m-%d")
-            if n_timestamps > 1:
-                marks[n_timestamps - 1] = filtered_timestamps[-1].strftime("%Y-%m-%d")
-            if n_timestamps > 2:
-                mid_idx = n_timestamps // 2
-                marks[mid_idx] = filtered_timestamps[mid_idx].strftime("%Y-%m-%d")
+            marks[0] = filtered_timestamps[0].strftime("%Y-%m")
+        if n_timestamps > 1:
+            marks[n_timestamps - 1] = filtered_timestamps[-1].strftime("%Y-%m")
+        
+        # Add 3 intermediate marks for total of 5
+        if n_timestamps > 4:
+            step = n_timestamps // 4
+            for i in range(1, 4):
+                idx = i * step
+                marks[idx] = filtered_timestamps[idx].strftime("%Y-%m")
+        elif n_timestamps > 2:
+            # For small datasets, just show midpoint
+            mid_idx = n_timestamps // 2
+            marks[mid_idx] = filtered_timestamps[mid_idx].strftime("%Y-%m")
         
         # Set initial value to middle
         initial_value = n_timestamps // 2
@@ -409,15 +420,95 @@ def register_time_callbacks(app) -> None:
         min_date = _available_timestamps[0].date()
         max_date = _available_timestamps[-1].date()
         
-        # Set slider max and create initial marks
+        # Set slider max and create initial marks (show only 5 marks to avoid overlap)
         n_timestamps = len(_available_timestamps)
         marks = {}
-        step = max(1, n_timestamps // 10)
-        for i in range(0, n_timestamps, step):
-            marks[i] = _available_timestamps[i].strftime('%Y-%m')
-        marks[n_timestamps - 1] = _available_timestamps[-1].strftime('%Y-%m')
+        
+        # Always show first and last
+        marks[0] = _available_timestamps[0].strftime('%Y-%m')
+        if n_timestamps > 1:
+            marks[n_timestamps - 1] = _available_timestamps[-1].strftime('%Y-%m')
+        
+        # Add 3 intermediate marks for total of 5
+        if n_timestamps > 4:
+            step = n_timestamps // 4
+            for i in range(1, 4):
+                idx = i * step
+                marks[idx] = _available_timestamps[idx].strftime('%Y-%m')
+        elif n_timestamps > 2:
+            # For small datasets, just show midpoint
+            mid_idx = n_timestamps // 2
+            marks[mid_idx] = _available_timestamps[mid_idx].strftime('%Y-%m')
         
         return min_date, max_date, n_timestamps - 1, marks
+    
+    # Callback to populate app-state with node attributes for sector filter
+    @app.callback(
+        Output("app-state", "data"),
+        Input("time-slider", "max"),  # Trigger after slider is initialized
+        prevent_initial_call=True,
+    )
+    def populate_app_state(slider_max):
+        """Populate app-state with node attributes for sector filtering."""
+        if _node_attributes is None:
+            return {}
+        
+        # Convert node_attributes DataFrame to dict for storage
+        app_state = {
+            "node_attributes": _node_attributes.to_dict(),
+        }
+        
+        logger.debug(f"Populated app-state with {len(_node_attributes)} node attributes")
+        return app_state
+    
+    # Callback for quick year jump buttons
+    @app.callback(
+        [
+            Output("date-range-picker", "start_date", allow_duplicate=True),
+            Output("date-range-picker", "end_date", allow_duplicate=True),
+        ],
+        [
+            Input("jump-2010", "n_clicks"),
+            Input("jump-2011", "n_clicks"),
+            Input("jump-2012", "n_clicks"),
+            Input("jump-2013", "n_clicks"),
+            Input("jump-2014", "n_clicks"),
+            Input("jump-2015", "n_clicks"),
+            Input("jump-2016", "n_clicks"),
+            Input("jump-all", "n_clicks"),
+        ],
+        prevent_initial_call=True,
+    )
+    def jump_to_year(n2010, n2011, n2012, n2013, n2014, n2015, n2016, n_all):
+        """Jump to a specific year when quick jump button is clicked."""
+        ctx = callback_context
+        if not ctx.triggered or not _available_timestamps:
+            raise PreventUpdate
+        
+        # Get which button was clicked
+        button_id = ctx.triggered[0]["prop_id"].split(".")[0]
+        
+        # Define year ranges
+        year_ranges = {
+            "jump-2010": ("2010-01-01", "2010-12-31"),
+            "jump-2011": ("2011-01-01", "2011-12-31"),
+            "jump-2012": ("2012-01-01", "2012-12-31"),
+            "jump-2013": ("2013-01-01", "2013-12-31"),
+            "jump-2014": ("2014-01-01", "2014-12-31"),
+            "jump-2015": ("2015-01-01", "2015-12-31"),
+            "jump-2016": ("2016-01-01", "2016-12-31"),
+            "jump-all": (
+                _available_timestamps[0].strftime("%Y-%m-%d"),
+                _available_timestamps[-1].strftime("%Y-%m-%d")
+            ),
+        }
+        
+        if button_id in year_ranges:
+            start, end = year_ranges[button_id]
+            logger.info(f"Quick jump to: {start} - {end}")
+            return start, end
+        
+        raise PreventUpdate
     
     logger.info("Registered time control callbacks")
 

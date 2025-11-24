@@ -65,6 +65,7 @@ class TemporalCache:
         """
         from src.analytics.network import correlation_to_graph
         from src.analytics.backbone import extract_mst, extract_pmfg
+        from src.analytics.community import detect_communities_leiden
         
         filter_params = filter_params or {}
         networks = {}
@@ -115,6 +116,33 @@ class TemporalCache:
                 
                 else:
                     raise ValueError(f"Unknown filter method: {filter_method}")
+                
+                # Detect communities and add to node attributes
+                if G is not None and G.number_of_nodes() > 0:
+                    try:
+                        if G.number_of_edges() > 0:
+                            communities = detect_communities_leiden(
+                                G,
+                                resolution=1.0,
+                                weight_attribute='correlation',
+                                seed=42
+                            )
+                            for node, comm_id in communities.items():
+                                G.nodes[node]['community'] = str(comm_id)
+                        else:
+                            # No edges - each node is its own community
+                            for i, node in enumerate(G.nodes()):
+                                G.nodes[node]['community'] = str(i)
+                    except ImportError:
+                        # Libraries not available - assign all to community 0
+                        logger.debug("Community detection libraries not available")
+                        for node in G.nodes():
+                            G.nodes[node]['community'] = "0"
+                    except Exception as e:
+                        # Error in community detection - assign all to community 0
+                        logger.debug(f"Error in community detection: {e}")
+                        for node in G.nodes():
+                            G.nodes[node]['community'] = "0"
                 
                 networks[timestamp] = G
                 

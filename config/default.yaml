@@ -105,14 +105,14 @@ visualization:
   # Layout parameters
   layout:
     # Force-directed layout settings (cose, cola)
-    gravity: 1
-    edge_elasticity: 100
-    node_repulsion: 10000
-    ideal_edge_length: 100
+    gravity: 0.5  # Reduced for more spread
+    edge_elasticity: 150  # More flexible edges
+    node_repulsion: 20000  # Increased to prevent overlaps
+    ideal_edge_length: 150  # Increased for more space
     
     # Animation
     animate: true
-    animation_duration: 1000  # ms
+    animation_duration: 800  # ms - slightly faster
     
     # Stabilization
     cache_layouts: true

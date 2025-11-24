@@ -58,47 +58,39 @@ def create_node_color_legend(
     elif encoding_mode in ['degree', 'betweenness', 'eigenvector']:
         # Continuous color legend (gradient)
         if centrality_range is None:
-            return html.Div("No centrality data available", className="text-muted small")
+            return html.Div("Computing centrality...", className="text-muted small")
         
         min_val, max_val = centrality_range
         
-        # Create a gradient bar
-        gradient_fig = go.Figure()
-        gradient_fig.add_trace(go.Scatter(
-            x=[0, 1],
-            y=[0, 0],
-            mode='markers',
-            marker=dict(
-                size=30,
-                color=[min_val, max_val],
-                colorscale='Viridis',
-                showscale=True,
-                colorbar=dict(
-                    title="Centrality",
-                    titleside="right",
-                    tickmode="linear",
-                    tick0=min_val,
-                    dtick=(max_val - min_val) / 4,
-                    len=0.5,
-                    thickness=15,
-                ),
-            ),
-            showlegend=False,
-        ))
-        
-        gradient_fig.update_layout(
-            height=100,
-            margin=dict(l=0, r=0, t=0, b=0),
-            xaxis=dict(visible=False),
-            yaxis=dict(visible=False),
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-        )
+        # Create a simple gradient bar using CSS
+        # Viridis-like gradient: purple -> blue -> teal -> yellow
+        gradient_style = {
+            "width": "100%",
+            "height": "20px",
+            "background": "linear-gradient(to right, #440154, #31688e, #35b779, #fde724)",
+            "borderRadius": "3px",
+            "marginTop": "4px",
+            "marginBottom": "4px",
+        }
         
         return html.Div([
-            html.Div(f"Low ({min_val:.3f})", className="small text-muted"),
-            dcc.Graph(figure=gradient_fig, config={'displayModeBar': False}),
-            html.Div(f"High ({max_val:.3f})", className="small text-muted text-right"),
+            html.Div(
+                style={
+                    "display": "flex",
+                    "justifyContent": "space-between",
+                    "marginBottom": "2px",
+                },
+                children=[
+                    html.Span(f"Low: {min_val:.3f}", className="small text-muted"),
+                    html.Span(f"High: {max_val:.3f}", className="small text-muted"),
+                ]
+            ),
+            html.Div(style=gradient_style),
+            html.Div(
+                f"{encoding_mode.title()} Centrality",
+                className="small text-muted text-center",
+                style={"marginTop": "4px"}
+            ),
         ])
     
     else:

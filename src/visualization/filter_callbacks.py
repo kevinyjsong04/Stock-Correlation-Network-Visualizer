@@ -20,6 +20,7 @@ from src.visualization.network_view import (
 )
 from src.analytics.network import correlation_to_graph, filter_top_k_per_node
 from src.analytics.backbone import extract_mst, extract_pmfg
+from src.analytics.community import detect_communities_leiden
 from src.utils.logger import get_logger
 
 # Import to access global state from time_callbacks
@@ -71,6 +72,55 @@ def _build_color_map(G: nx.Graph, color_mode: str) -> Dict[str, str]:
     
     logger.debug(f"Built color map for {color_mode}: {len(color_map)} categories")
     return color_map
+
+
+def _apply_community_detection(G: nx.Graph) -> None:
+    """Apply community detection to graph and store results in node attributes.
+    
+    Uses Leiden algorithm to detect communities. Falls back gracefully if
+    the required libraries are not installed.
+    
+    Args:
+        G: NetworkX graph (modified in-place to add 'community' attribute)
+    """
+    if G is None or G.number_of_nodes() == 0:
+        logger.debug("Empty graph, skipping community detection")
+        return
+    
+    if G.number_of_edges() == 0:
+        logger.debug("Graph has no edges, assigning each node to its own community")
+        for i, node in enumerate(G.nodes()):
+            G.nodes[node]['community'] = str(i)
+        return
+    
+    try:
+        # Detect communities using Leiden algorithm with correlation weights
+        logger.debug(f"Detecting communities on graph with {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
+        communities = detect_communities_leiden(
+            G, 
+            resolution=1.0,
+            weight_attribute='correlation',  # Use correlation as edge weight
+            seed=42  # For reproducibility
+        )
+        
+        # Assign community IDs to nodes
+        for node, comm_id in communities.items():
+            G.nodes[node]['community'] = str(comm_id)
+        
+        n_communities = len(set(communities.values()))
+        logger.info(f"Detected {n_communities} communities")
+        
+    except ImportError as e:
+        logger.warning(f"Community detection libraries not available: {e}")
+        logger.warning("Install with: pip install leidenalg python-igraph")
+        # Assign all nodes to community 0 as fallback
+        for node in G.nodes():
+            G.nodes[node]['community'] = "0"
+    except Exception as e:
+        logger.error(f"Error during community detection: {e}")
+        # Assign all nodes to community 0 as fallback
+        for node in G.nodes():
+            G.nodes[node]['community'] = "0"
 
 
 def register_filter_callbacks(app) -> None:
@@ -315,17 +365,32 @@ def register_filter_callbacks(app) -> None:
             
             # Apply sector filter if specified
             if sector_filter and node_attributes is not None:
-                # Get sectors for nodes
+                logger.info(f"Applying sector filter: {sector_filter}")
+                
+                # Get sectors for nodes - handle different DataFrame formats
                 if "sector" in node_attributes.columns:
-                    # Determine symbol column
-                    symbol_col = "symbol" if "symbol" in node_attributes.columns else node_attributes.columns[0]
-                    filtered_nodes = node_attributes[
-                        node_attributes["sector"].isin(sector_filter)
-                    ][symbol_col].tolist()
+                    # Check if index contains the node IDs
+                    if node_attributes.index.name == 'symbol' or 'symbol' not in node_attributes.columns:
+                        # Index is the symbol column
+                        filtered_nodes = node_attributes[
+                            node_attributes["sector"].isin(sector_filter)
+                        ].index.tolist()
+                    else:
+                        # Symbol is a regular column
+                        filtered_nodes = node_attributes[
+                            node_attributes["sector"].isin(sector_filter)
+                        ]["symbol"].tolist()
+                    
+                    logger.info(f"Filtered to {len(filtered_nodes)} nodes in sectors: {sector_filter}")
                     
                     # Filter graph to only include nodes in selected sectors
                     nodes_to_remove = [n for n in G.nodes() if n not in filtered_nodes]
                     G.remove_nodes_from(nodes_to_remove)
+                    
+                    logger.info(f"After sector filter: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges")
+            
+            # Detect communities and add to node attributes
+            _apply_community_detection(G)
             
             # Apply visual encoding
             encoding_params = {
@@ -355,6 +420,7 @@ def register_filter_callbacks(app) -> None:
                 "node_count": G.number_of_nodes(),
                 "edge_count": G.number_of_edges(),
                 "timestamp": timestamp_str,
+                "color_map": color_map,  # Store color map for legend
             }
             
             logger.info(
@@ -453,7 +519,7 @@ def register_filter_callbacks(app) -> None:
     @app.callback(
         Output("sector-filter", "options"),
         Input("app-state", "data"),
-        prevent_initial_call=True,
+        prevent_initial_call=False,  # Allow initial call to populate options
     )
     def update_sector_options(app_state: Dict[str, Any]):
         """Update sector filter dropdown options from app state.
@@ -480,11 +546,14 @@ def register_filter_callbacks(app) -> None:
                     pass
         
         if node_attributes is None or "sector" not in node_attributes.columns:
+            logger.debug("No node_attributes or sector column found")
             return []
         
         # Get unique sectors
         sectors = node_attributes["sector"].dropna().unique().tolist()
         sectors = sorted([s for s in sectors if s])  # Remove empty strings
+        
+        logger.info(f"Found {len(sectors)} unique sectors: {sectors}")
         
         return [{"label": sector, "value": sector} for sector in sectors]
     

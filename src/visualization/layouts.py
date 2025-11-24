@@ -147,7 +147,46 @@ def create_control_panel(config: Config) -> html.Div:
                                 min_date_allowed="2010-04-01",  # Will be updated by callback based on actual data
                                 max_date_allowed="2016-12-30",  # Will be updated by callback based on actual data
                                 display_format="YYYY-MM-DD",
+                                show_outside_days=True,  # Show dates from adjacent months
+                                minimum_nights=0,  # Allow same-day start/end
+                                initial_visible_month=None,  # Start at beginning of data
                                 className="date-picker",
+                            ),
+                            html.Small(
+                                "💡 Tip: You can type dates directly (YYYY-MM-DD) or use arrow keys to navigate",
+                                className="text-muted",
+                                style={"fontSize": "10px", "marginTop": "4px", "display": "block"}
+                            ),
+                            html.Div(
+                                [
+                                    html.Div(
+                                        [
+                                            html.Label("Quick Jump:", style={"fontSize": "11px", "marginRight": "8px", "marginBottom": "0"}),
+                                            dbc.ButtonGroup(
+                                                [
+                                                    dbc.Button("2010", id="jump-2010", size="sm", color="primary", outline=True),
+                                                    dbc.Button("2011", id="jump-2011", size="sm", color="primary", outline=True),
+                                                    dbc.Button("2012", id="jump-2012", size="sm", color="primary", outline=True),
+                                                    dbc.Button("2013", id="jump-2013", size="sm", color="primary", outline=True),
+                                                    dbc.Button("2014", id="jump-2014", size="sm", color="primary", outline=True),
+                                                    dbc.Button("2015", id="jump-2015", size="sm", color="primary", outline=True),
+                                                    dbc.Button("2016", id="jump-2016", size="sm", color="primary", outline=True),
+                                                ],
+                                                size="sm",
+                                                style={"marginRight": "8px"}
+                                            ),
+                                            dbc.Button("All", id="jump-all", size="sm", color="primary"),
+                                        ],
+                                        style={
+                                            "display": "flex", 
+                                            "flexWrap": "wrap", 
+                                            "alignItems": "center",
+                                            "width": "fit-content",  # Only as wide as needed
+                                            "maxWidth": "100%",  # Don't exceed parent
+                                        }
+                                    ),
+                                ],
+                                style={"marginTop": "8px"}
                             ),
                         ],
                         className="date-range-control",
@@ -430,10 +469,32 @@ def create_network_view(config: Config) -> html.Div:
                         children=[
                             cyto.Cytoscape(
                                 id="cytoscape-network",
-                                layout={"name": config.get("visualization.layout_algorithm", "cose")},
+                                layout={
+                                    "name": config.get("visualization.layout_algorithm", "cose"),
+                                    # Improved layout parameters to prevent node overlap
+                                    "nodeRepulsion": 20000,  # Increased from default (10000) to spread nodes
+                                    "idealEdgeLength": 150,  # Increased from 100 for more space
+                                    "edgeElasticity": 150,   # More flexible edges
+                                    "gravity": 0.5,          # Reduced gravity for more spread
+                                    "numIter": 1000,         # More iterations for stability
+                                    "initialTemp": 200,      # Higher initial temperature
+                                    "coolingFactor": 0.95,   # Slower cooling for stability
+                                    "minTemp": 1.0,          # Lower min temp for better convergence
+                                    "animate": True,
+                                    "animationDuration": 800,  # Slightly faster animation
+                                    "animationEasing": "ease-out",  # Smooth easing
+                                    "fit": True,             # Fit to viewport
+                                    "padding": 50,           # Add padding around graph
+                                    "randomize": False,      # Don't randomize on each update
+                                    "componentSpacing": 100, # Space between disconnected components
+                                    "nestingFactor": 1.2,    # Spacing for nested nodes
+                                },
                                 style={"width": "100%", "height": "600px"},
                                 elements=[],
                                 stylesheet=[],
+                                autoungrabify=False,  # Allow users to move nodes
+                                autounselectify=False,  # Allow selection
+                                boxSelectionEnabled=True,  # Enable box selection
                             ),
                         ],
                     ),

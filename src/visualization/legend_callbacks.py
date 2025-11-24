@@ -32,6 +32,7 @@ def register_legend_callbacks(app) -> None:
             Input("network-state", "data"),
             Input("app-state", "data"),
         ],
+        prevent_initial_call=False,  # Allow initial call to populate legend
     )
     def update_legend(
         node_color: str,
@@ -53,8 +54,20 @@ def register_legend_callbacks(app) -> None:
             Updated legend content
         """
         try:
+            # Log for debugging
+            logger.debug(f"Legend update: network_state keys = {network_state.keys() if network_state else 'None'}")
+            logger.debug(f"Legend update: node_count = {network_state.get('node_count', 0) if network_state else 0}")
+            
             # If no network is loaded, show empty legend
-            if not network_state or network_state.get("node_count", 0) == 0:
+            # Check both network_state and app_state for node information
+            has_network = False
+            if network_state and network_state.get("node_count", 0) > 0:
+                has_network = True
+            elif app_state and app_state.get("node_attributes"):
+                has_network = True
+            
+            if not has_network:
+                logger.debug("No network detected, showing empty legend")
                 return create_empty_legend()
             
             # Extract color map and ranges from network state or app state
@@ -107,8 +120,10 @@ def _extract_color_map(
         Dictionary mapping categories to colors, or None
     """
     try:
-        # Try to get node attributes
+        # Try to get node attributes from app_state or network_state
         node_attributes = None
+        
+        # Try app_state first
         if app_state and "node_attributes" in app_state:
             attr_data = app_state.get("node_attributes")
             if isinstance(attr_data, dict):
@@ -116,7 +131,16 @@ def _extract_color_map(
             elif isinstance(attr_data, pd.DataFrame):
                 node_attributes = attr_data
         
+        # If not in app_state, try network_state
+        if node_attributes is None and network_state and "node_attributes" in network_state:
+            attr_data = network_state.get("node_attributes")
+            if isinstance(attr_data, dict):
+                node_attributes = pd.DataFrame(attr_data)
+            elif isinstance(attr_data, pd.DataFrame):
+                node_attributes = attr_data
+        
         if node_attributes is None or node_attributes.empty:
+            logger.debug(f"No node attributes found for {encoding_mode}")
             return None
         
         # For sector/industry, extract unique values and assign colors
@@ -126,11 +150,23 @@ def _extract_color_map(
             
             unique_values = node_attributes[encoding_mode].dropna().unique()
             
-            # Use a colorblind-friendly palette
+            # Use same colorblind-friendly palette as filter_callbacks (Wong 2011 + extended)
             colors = [
-                '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd',
-                '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
-                '#aec7e8', '#ffbb78', '#98df8a', '#ff9896', '#c5b0d5',
+                '#E69F00',  # Orange
+                '#56B4E9',  # Sky Blue
+                '#009E73',  # Bluish Green
+                '#F0E442',  # Yellow
+                '#0072B2',  # Blue
+                '#D55E00',  # Vermillion
+                '#CC79A7',  # Reddish Purple
+                '#999999',  # Gray
+                '#661100',  # Dark Red
+                '#6699CC',  # Light Blue
+                '#882255',  # Purple
+                '#44AA99',  # Teal
+                '#DDCC77',  # Sand
+                '#AA4499',  # Pink
+                '#117733',  # Green
             ]
             
             color_map = {}
@@ -139,12 +175,23 @@ def _extract_color_map(
             
             return color_map
         
-        # For community, would need to extract from network
-        # This is more complex and may require accessing the graph
+        # For community, extract from stored color_map in network_state
         elif encoding_mode == 'community':
-            # Placeholder - would need to implement community color extraction
-            logger.debug("Community color map not yet implemented")
-            return None
+            # The color_map is pre-computed and stored in network_state by filter_callbacks
+            if network_state and "color_map" in network_state:
+                stored_color_map = network_state.get("color_map")
+                if stored_color_map:
+                    logger.debug(f"Using stored community color map with {len(stored_color_map)} communities")
+                    return stored_color_map
+            
+            # Fallback: show placeholder legend
+            logger.debug("No stored color map found, using placeholder")
+            return {
+                "Community 0": colors[0],
+                "Community 1": colors[1],
+                "Community 2": colors[2],
+                "Community ...": colors[3],
+            }
         
         return None
         
@@ -169,16 +216,65 @@ def _extract_centrality_range(
         (min, max) tuple for centrality values, or None
     """
     try:
-        # Centrality values would typically be computed on-the-fly or stored
-        # For now, use reasonable default ranges
+        # Try to compute centrality from correlation matrix
+        if not network_state:
+            logger.debug("No network_state available for centrality computation")
+            return None
         
-        default_ranges = {
-            'degree': (0.0, 1.0),
-            'betweenness': (0.0, 0.5),
-            'eigenvector': (0.0, 1.0),
-        }
+        # Get correlation matrix
+        corr_dict = network_state.get("correlation_matrix")
+        if not corr_dict:
+            logger.debug("No correlation matrix in network_state")
+            return None
         
-        return default_ranges.get(centrality_type)
+        # Get node attributes
+        node_attr_dict = network_state.get("node_attributes")
+        if not node_attr_dict:
+            logger.debug("No node attributes in network_state")
+            return None
+        
+        # Reconstruct graph to compute centrality
+        import pandas as pd
+        import networkx as nx
+        from src.analytics.network import correlation_to_graph
+        
+        corr_matrix = pd.DataFrame(corr_dict)
+        node_attributes = pd.DataFrame(node_attr_dict)
+        
+        # Build graph with reasonable threshold (0.3) to compute centrality
+        G = correlation_to_graph(
+            corr_matrix,
+            threshold=0.3,
+            node_attributes=node_attributes,
+        )
+        
+        if G is None or G.number_of_nodes() == 0:
+            logger.debug("Empty graph after reconstruction")
+            return None
+        
+        # Compute centrality
+        centrality_values = {}
+        if centrality_type == 'degree':
+            centrality_values = dict(nx.degree_centrality(G))
+        elif centrality_type == 'betweenness':
+            centrality_values = dict(nx.betweenness_centrality(G))
+        elif centrality_type == 'eigenvector':
+            try:
+                centrality_values = dict(nx.eigenvector_centrality(G, max_iter=100))
+            except:
+                logger.debug("Could not compute eigenvector centrality")
+                return None
+        
+        if not centrality_values:
+            logger.debug(f"No centrality values computed for {centrality_type}")
+            return None
+        
+        values = list(centrality_values.values())
+        min_val = min(values)
+        max_val = max(values)
+        
+        logger.debug(f"Computed {centrality_type} range: ({min_val:.4f}, {max_val:.4f})")
+        return (min_val, max_val)
         
     except Exception as e:
         logger.warning(f"Could not extract centrality range: {e}")
@@ -201,8 +297,10 @@ def _extract_size_range(
         (min, max) tuple for size attribute, or None
     """
     try:
-        # Try to extract from node attributes
+        # Try to extract from node attributes in app_state or network_state
         node_attributes = None
+        
+        # Try app_state first
         if app_state and "node_attributes" in app_state:
             attr_data = app_state.get("node_attributes")
             if isinstance(attr_data, dict):
@@ -210,7 +308,16 @@ def _extract_size_range(
             elif isinstance(attr_data, pd.DataFrame):
                 node_attributes = attr_data
         
+        # If not in app_state, try network_state
+        if node_attributes is None and network_state and "node_attributes" in network_state:
+            attr_data = network_state.get("node_attributes")
+            if isinstance(attr_data, dict):
+                node_attributes = pd.DataFrame(attr_data)
+            elif isinstance(attr_data, pd.DataFrame):
+                node_attributes = attr_data
+        
         if node_attributes is None or node_attributes.empty:
+            logger.debug(f"No node attributes found for size mode {size_mode}")
             return None
         
         # Extract range based on size mode
